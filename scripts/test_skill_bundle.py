@@ -1,8 +1,8 @@
 """Раскладка навыка: корень репозитория должен быть корнем навыка.
 
 Проверяется то, что ломается при переносе и клонировании: `SKILL.md` в корне, разбираемый
-frontmatter с годным именем, существование справочников, на которые ссылается навык, и
-установочная команда в README.
+frontmatter с годным именем, существование справочников, на которые ссылается навык, установочная
+команда в README и отсутствие упоминаний посторонних платформ.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ README = BUNDLE / "README.md"
 NAME_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 REFERENCE_PATTERN = re.compile(r"`((?:references|docs|config|scripts)/[\w./-]+)`")
 REPO_URL = "https://github.com/sergeyastakhov/lab-bench-skill.git"
+UNRELATED_PLATFORM = re.compile(r"(?i)home\s*assistant|homeassistant|\bhass\b")
 
 
 def frontmatter(text: str) -> dict[str, str]:
@@ -85,6 +86,18 @@ class BundleTests(unittest.TestCase):
 
         self.assertIn(REPO_URL, text)
         self.assertIn(".agents/skills/lab-bench", text)
+
+    def test_the_texts_name_no_unrelated_platform(self) -> None:
+        """Навык универсален: чужие экосистемы в его текстах не упоминаются."""
+        offenders = [
+            str(path.relative_to(BUNDLE))
+            for path in sorted(BUNDLE.rglob("*.md"))
+            if UNRELATED_PLATFORM.search(path.read_text(encoding="utf-8"))
+        ]
+
+        self.assertEqual(
+            offenders, [], f"упоминания посторонней платформы: {offenders}"
+        )
 
 
 if __name__ == "__main__":

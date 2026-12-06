@@ -269,8 +269,8 @@ python scripts/lab_bench.py sweep --channel 1 --start 0 --stop 5 --step 1
 | `scripts/drivers/mso5000.py` | всё семейство MSO5000, `DRIVER = Mso5000` |
 | `scripts/bench.py` | `sweep_supply`, `power_cycle`, `SweepPoint` |
 
-`scripts/bench_config.py` читает инвентарь. Из Home Assistant вызывать через
-`hass.async_add_executor_job`.
+`scripts/bench_config.py` читает инвентарь. Из асинхронного кода вызывайте через исполнитель
+(`asyncio.to_thread` или пул потоков): транспорт PyVISA блокирующий и в event loop работать не должен.
 
 ```powershell
 cd scripts
