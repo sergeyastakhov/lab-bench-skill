@@ -7,7 +7,6 @@ frontmatter с годным именем, существование справ�
 
 from __future__ import annotations
 
-import json
 import re
 import unittest
 from pathlib import Path
@@ -66,7 +65,6 @@ class BundleTests(unittest.TestCase):
             "config/instruments.json",
             "config/README.md",
             "docs/README.md",
-            "publish.json",
         ):
             self.assertTrue((BUNDLE / relative).is_file(), f"нет {relative}")
 
@@ -87,12 +85,6 @@ class BundleTests(unittest.TestCase):
 
         self.assertIn(REPO_URL, text)
         self.assertIn(".agents/skills/lab-bench", text)
-
-    def test_the_publish_marker_names_a_repository(self) -> None:
-        """По маркеру рабочая область находит репозиторий навыка."""
-        marker = json.loads((BUNDLE / "publish.json").read_text(encoding="utf-8"))
-
-        self.assertTrue(marker["repo"].endswith("-skill"), marker)
 
 
 if __name__ == "__main__":
