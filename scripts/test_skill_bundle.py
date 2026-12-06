@@ -16,6 +16,7 @@ SKILL = BUNDLE / "SKILL.md"
 README = BUNDLE / "README.md"
 NAME_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 REFERENCE_PATTERN = re.compile(r"`((?:references|docs|config|scripts)/[\w./-]+)`")
+IMAGE_PATTERN = re.compile(r"!\[[^\]]*\]\(([^)]+)\)")
 REPO_URL = "https://github.com/sergeyastakhov/lab-bench-skill.git"
 UNRELATED_PLATFORM = re.compile(r"(?i)home\s*assistant|homeassistant|\bhass\b")
 
@@ -98,6 +99,19 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(
             offenders, [], f"упоминания посторонней платформы: {offenders}"
         )
+
+    def test_every_documented_image_exists(self) -> None:
+        """Битую картинку в README или docs/README видит каждый читатель."""
+        missing = [
+            f"{document.relative_to(BUNDLE)} -> {target}"
+            for document in (README, BUNDLE / "docs" / "README.md")
+            for target in IMAGE_PATTERN.findall(document.read_text(encoding="utf-8"))
+            # Shields и прочие внешние картинки живут в интернете, не в репозитории.
+            if not target.startswith(("http://", "https://"))
+            and not (document.parent / target).resolve().is_file()
+        ]
+
+        self.assertEqual(missing, [], f"битые ссылки на картинки: {missing}")
 
 
 if __name__ == "__main__":

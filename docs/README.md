@@ -3,6 +3,18 @@
 Оригинальные руководства лежат рядом, в подкаталогах по семействам. Здесь — только сводка моделей
 и ссылки; команды и ограничения — в PDF.
 
+## Приборы стенда
+
+Фотографии — по одной на семейство; на стенде работают модели, указанные в последнем столбце.
+Уменьшенные копии для README — в `instruments/thumbs/`.
+
+| Прибор | Семейство и модели | На стенде | Руководства |
+|---|---|---|---|
+| ![Rigol DP800](instruments/dp800.png) | Rigol DP800 / DP800A: DP831, DP831A, DP832, DP832A, DP821, DP821A, DP811, DP811A | DP832, 3 канала 30/30/5 В, 3 А, прошивка 00.01.14 | `dp800/DP800_UserGuide.pdf`, `dp800/DP800A_UserGuide.pdf`, `dp800/DP800_Programming_Guide.pdf` |
+| ![Rigol DL3000](instruments/dl3000.png) | Rigol DL3000: DL3021, DL3021A, DL3031, DL3031A | DL3031A, 150 В / 60 А / 350 Вт, прошивка 00.01.05 | `dl3000/DL3000_User_Guide.pdf`, `dl3000/DL3000_Programming_Guide.pdf` |
+| ![Rigol MSO5000](instruments/mso5000.png) | Rigol MSO5000: MSO5072, MSO5074, MSO5102, MSO5104, MSO5204, MSO5354 | MSO5074, 4 канала, 70 МГц, 8 GSa/s, прошивка 00.01.03 | `mso5000/MSO5000_UserGuide.pdf`, `mso5000/MSO5000_ProgrammingGuide.pdf` |
+| ![UNI-T UT622](instruments/ut622.png) | UNI-T UT622: UT622A, UT622C, UT622E | UT622C, 100 Гц — 100 кГц, прошивка Ver1.1.2026 | `ut622/UT622_User_Manual.pdf` |
+
 ## DP800 / DP800A
 
 | Модель | Каналы | Выход | Особенности |
