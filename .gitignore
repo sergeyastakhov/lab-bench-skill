@@ -1,0 +1,19 @@
+# Кеши и артефакты прогонов: в репозиторий не попадают
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Черновики и выгрузки со стенда
+.scratch/
+*.local.json
+
+# Редакторы и ОС
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

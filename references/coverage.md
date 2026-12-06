@@ -1,0 +1,52 @@
+# Полнота возможностей
+
+Драйверы не прячут команды: любой документированный запрос доступен через `psu.write(...)` /
+`psu.query(...)`. Ниже — что уже обёрнуто в методы, а что делается прямой командой.
+
+## DP800
+
+| Возможность | Как вызвать |
+|---|---|
+| Уставки, `:APPLy`, выход, OVP/OCP, измерение | `set_voltage`, `set_current`, `apply`, `output`, `measure`, `set_ovp`, `set_ocp` |
+| Смещение каналов, число каналов, пределы | `channels`, `limits`, `set_voltage` принимает отрицательный CH3 |
+| Sense | `sense` (проверяет модель: DP821 CH2, DP811) |
+| Диапазон DP811 | `set_output_range("P20V"/"P40V")` |
+| Таймер, задержка, анализатор, монитор, триггер, трек, дисплей | `write`/`query` по руководству; например `write(":OUTPut:TIMEr:STATe P30V,ON")` |
+| Память, сброс, статусы | `save_state`, `recall_state`, `reset`, `errors`, `opc` |
+| Максимум/минимум измерений | `query(":MEASure:VOLTage:MAX?")` и аналоги |
+
+## DL3000
+
+| Возможность | Как вызвать |
+|---|---|
+| CC/CV/CR/CW, уровень, вход | `set_mode`, `set_level`, `input` |
+| Пределы, Von, измерения | `set_limits`, `set_von`, `measure` |
+| Диапазоны тока/напряжения | `set_current_range`, `set_voltage_range` |
+| LIST, Battery, Transient | `write`/`query` по руководству (например `:SOURce:LIST:...`) |
+| OCP/OPP-тест, триггер, slew | `write`/`query` |
+| Максимум/минимум, Wh, время разряда, waveform | `query(":MEASure:...")` |
+
+## MSO5000
+
+| Возможность | Как вызвать |
+|---|---|
+| Пуск/стоп/одиночный/автомасштаб | `run`, `stop`, `single`, `autoscale`, `trigger_status` |
+| Каналы | `channel`, `set_channel` (display/scale/offset/coupling/probe) |
+| Развёртка | `timebase`, `set_timebase` |
+| Триггер | `edge_trigger`, `trigger_source`; остальные типы — `write`/`query` |
+| Измерения | `measure`, `measure_many`; `MEASURE_ITEMS` |
+| AWG | `awg_state`, `set_awg`, `set_awg_output` |
+| Логический анализатор / PLA2216 | `logic_analyzer_state`, `set_logic_analyzer`, `digital_channel`, `set_digital_channel`, порог/размер |
+| Decode | `bus_mode`, `set_bus_mode`, `bus_display`; содержимое — raw |
+| Опции | `has_option`, `options` из инвентаря; `option_status` — только диагностика |
+| Осциллограмма | `waveform(channel)` → время/напряжение (BYTE/WORD/ASCII) |
+| Скриншот | `screenshot(path)` → BMP |
+| MATH, decode, DVM, histogram, power, counter | `write`/`query` по руководству |
+| Цифровые каналы/AWG | опции прибора; `write`/`query` |
+
+## Почему так
+
+Сложные подсистемы (LIST, Battery, Transient, анализатор DP800) имеют десятки взаимозависимых
+параметров и файловые операции. Обёртка «на все команды» стала бы вторым протоколом, который
+пришлось бы сопровождать. Прямой `write`/`query` оставляет доступными все команды, а методы
+покрывают безопасные типовые операции; ограничения моделей при этом проверяются до отправки.
