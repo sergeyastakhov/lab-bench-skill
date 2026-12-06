@@ -3,11 +3,13 @@
 [![ci](https://github.com/sergeyastakhov/lab-bench-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/sergeyastakhov/lab-bench-skill/actions/workflows/ci.yml)
 
 Навык для агента: управление лабораторным стендом по SCPI — источники питания Rigol DP800/DP800A,
-электронные нагрузки DL3000 и осциллографы MSO5000. Внутри — драйверы по семействам, справочники
-команд, инвентарь приборов и рецепты прогонов: вольт-амперная характеристика, поведение на
-ограничении тока, ступенчатая нагрузка, калибровка и поверка сенсора, осциллограмма и длительный лог.
+электронные нагрузки DL3000, осциллографы MSO5000 и LCR-метры UNI-T UT622. Внутри — драйверы по
+семействам, справочники команд, инвентарь приборов и рецепты прогонов: вольт-амперная
+характеристика, поведение на ограничении тока, ступенчатая нагрузка, калибровка и поверка сенсора,
+осциллограмма, длительный лог, измерение L/C/R/Z с D/Q/ESR и отбраковка по допуску.
 
-Навык не привязан к платформе или экосистеме: ему нужны Python, PyVISA и сеть до приборов.
+Навык не привязан к платформе или экосистеме: ему нужны Python, PyVISA и связь с приборами —
+сеть или последовательный порт.
 
 ## Установка по ссылке
 
@@ -59,14 +61,15 @@ https://github.com/sergeyastakhov/lab-bench-skill». Агент выполняе
 ## Требования
 
 - Python 3.11 и новее.
-- `pyvisa` и `pyvisa-py` — из `requirements.txt`:
+- `pyvisa`, `pyvisa-py` и `pyserial` (последовательные приборы) — из `requirements.txt`:
 
   ```powershell
   pip install -r .agents/skills/lab-bench/requirements.txt
   ```
 
-- Сеть до приборов: raw socket `TCPIP0::<ip>::5555::SOCKET`, VXI-11 `INSTR`, USB-TMC или serial —
-  драйвер работает через PyVISA и не содержит собственного сокета.
+- Связь с приборами: raw socket `TCPIP0::<ip>::5555::SOCKET`, VXI-11 `INSTR`, USB-TMC или
+  последовательный порт `ASRL<n>::INSTR` — драйвер работает через PyVISA и не содержит собственного
+  сокета.
 - Сами приборы: без них работают только офлайн-тесты и просмотр инвентаря (`lab_bench.py list`).
 
 ## Инвентарь приборов
@@ -76,7 +79,7 @@ https://github.com/sergeyastakhov/lab-bench-skill». Агент выполняе
 
 ```json
 {
-  "defaults": {"psu": "dp832", "load": "dl3031a", "scope": "mso5074"},
+  "defaults": {"psu": "dp832", "load": "dl3031a", "scope": "mso5074", "lcr": "ut622c"},
   "instruments": {
     "dp832": {
       "driver": "dp800",
@@ -84,6 +87,13 @@ https://github.com/sergeyastakhov/lab-bench-skill». Агент выполняе
       "resource": "TCPIP0::192.168.1.90::5555::SOCKET",
       "timeout": 3.0,
       "description": "Rigol DP832"
+    },
+    "ut622c": {
+      "driver": "ut622",
+      "model": "UT622C",
+      "resource": "ASRL7::INSTR",
+      "timeout": 5.0,
+      "description": "UNI-T UT622C LCR meter"
     }
   }
 }
@@ -118,11 +128,27 @@ python lab_bench.py list
 python lab_bench.py id
 python lab_bench.py psu-set --channel 1 --volts 5 --amps 0.2
 python lab_bench.py sweep --channel 1 --start 0 --stop 5 --step 1
+python lab_bench.py lcr-read --primary C --secondary D --freq 1k --level 1 --speed FAST
+```
+
+LCR-метр отдельно:
+
+```python
+from drivers.ut622 import Ut622
+
+with Ut622("ASRL7::INSTR", "UT622C") as meter:
+    print(meter.idn, meter.frequencies)
+    print(meter.measure(primary="C", secondary="D", frequency=1e3, level=1.0))
+    meter.set_compare(True)
+    meter.set_nominal(100e-9)
+    meter.set_tolerance(5)
+    print(meter.trigger())        # третье поле: N / 0 / 1
 ```
 
 Полный набор команд, режимов и ловушек — в `SKILL.md`; рецепты прогонов — в
-`references/workflows.md`; что проверено на живых приборах, а что нет — в
-`references/bench-facts.md` и в разделе «Что проверено, а что нет» самого `SKILL.md`.
+`references/workflows.md`; команды LCR-метра — в `references/ut622-commands.md`, проверенные на
+живом приборе наблюдения — в `references/ut622-facts.md` и `references/bench-facts.md`; что
+проверено, а что нет — в разделе «Что проверено, а что нет» самого `SKILL.md`.
 
 ## Что внутри
 
@@ -134,12 +160,13 @@ python lab_bench.py sweep --channel 1 --start 0 --stop 5 --step 1
 | `scripts/drivers/dp800.py` | Семейство DP800/DP800A |
 | `scripts/drivers/dl3000.py` | Семейство DL3000 |
 | `scripts/drivers/mso5000.py` | Семейство MSO5000 |
+| `scripts/drivers/ut622.py` | Семейство UT622 (LCR-метры) |
 | `scripts/bench.py` | Развёртка с гарантированным выключением выходов, `power_cycle` |
-| `scripts/lab_bench.py` | CLI: `list`, `id`, `state`, `psu-set`, `load-set`, `sweep`, осциллограф |
+| `scripts/lab_bench.py` | CLI: `list`, `id`, `state`, `psu-set`, `load-set`, `sweep`, осциллограф, `lcr-*` |
 | `scripts/psu_idle_probe.py` | Через сколько секунд простоя пропадает сетевой интерфейс источника |
 | `references/*.md` | Команды и факты по семействам, рецепты, сценарии, покрытие |
 | `config/instruments.json` | Инвентарь приборов стенда |
-| `docs/` | Оригинальные руководства Rigol (PDF) и сводка моделей |
+| `docs/` | Оригинальные руководства производителей (PDF) и сводка моделей |
 | `.github/workflows/ci.yml` | Офлайн-тесты и ruff при каждом push |
 
 ## Проверки
@@ -169,10 +196,12 @@ python -m unittest discover -s scripts -p "test_*.py" -v
 
 ## Документация производителя
 
-В `docs/` лежат оригинальные руководства Rigol: `DP800_UserGuide.pdf`, `DP800A_UserGuide.pdf`,
-`DP800_Programming_Guide.pdf`, `DL3000_User_Guide.pdf`, `DL3000_Programming_Guide.pdf`,
-`MSO5000_UserGuide.pdf`, `MSO5000_ProgrammingGuide.pdf`. Права на них принадлежат производителю;
-в репозитории они лежат как справочник к драйверам. Сводка моделей и семейств — `docs/README.md`.
+В `docs/` лежат оригинальные руководства производителей: Rigol — `DP800_UserGuide.pdf`,
+`DP800A_UserGuide.pdf`, `DP800_Programming_Guide.pdf`, `DL3000_User_Guide.pdf`,
+`DL3000_Programming_Guide.pdf`, `MSO5000_UserGuide.pdf`, `MSO5000_ProgrammingGuide.pdf`;
+UNI-T — `ut622/UT622_User_Manual.pdf` (скан без текстового слоя, протокол в главе 4). Права на них
+принадлежат производителям; в репозитории они лежат как справочник к драйверам. Сводка моделей и
+семейств — `docs/README.md`.
 
 ## Лицензия
 

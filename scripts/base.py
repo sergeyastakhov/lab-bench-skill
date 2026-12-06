@@ -15,6 +15,8 @@ class ScpiDevice:
 
     #: Substring that must appear in ``*IDN?`` for the driver to accept the link.
     model_marker: str = ""
+    #: Whether the instrument answers ``*OPT?``; a silent meter costs a timeout.
+    supports_options_query: bool = True
 
     def __init__(
         self,
@@ -62,14 +64,15 @@ class ScpiDevice:
                 f"{self.transport.resource} reports {self.model!r}; "
                 f"this driver expects a {self.model_marker} instrument"
             )
-        try:
-            self.reported_options = tuple(
-                opt.strip()
-                for opt in self.transport.query("*OPT?").split(",")
-                if opt.strip()
-            )
-        except ScpiError:
-            self.reported_options = ()
+        if self.supports_options_query:
+            try:
+                self.reported_options = tuple(
+                    opt.strip()
+                    for opt in self.transport.query("*OPT?").split(",")
+                    if opt.strip()
+                )
+            except ScpiError:
+                self.reported_options = ()
         self.options = tuple(
             dict.fromkeys((*self.configured_options, *self.reported_options))
         )

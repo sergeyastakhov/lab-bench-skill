@@ -1,2 +1,4 @@
 pyvisa>=1.16,<2
 pyvisa-py>=0.8,<1
+# Serial (ASRL) resources, e.g. the UT622 LCR meter on a USB virtual COM port.
+pyserial>=3.5,<4

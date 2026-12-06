@@ -44,6 +44,19 @@
 | MATH, decode, DVM, histogram, power, counter | `write`/`query` по руководству |
 | Цифровые каналы/AWG | опции прибора; `write`/`query` |
 
+## UT622
+
+| Возможность | Как вызвать |
+|---|---|
+| Первичный и вторичный параметр | `primary`, `set_primary` (L/C/R/Z/DCR), `secondary`, `set_secondary` (D/Q/X/DEG/RAD/ESR) |
+| Частота, уровень, скорость | `frequency`, `set_frequency`, `level`, `set_level`, `speed`, `set_speed` |
+| Диапазон | `range_index`, `range_ohm`, `set_range`, `auto_range`, `set_auto_range` |
+| Схема замещения | `equivalent`, `set_equivalent` |
+| Измерение | `reading` (`:FETC?`), `trigger` (`*TRG`), `measure(...)` — настройки и свежий результат |
+| Запуск | `trigger_source`, `set_trigger_source` (AUTO/MAN) |
+| Допусковый контроль | `compare_state`, `set_compare`, `nominal`, `set_nominal`, `tolerance`, `set_tolerance`, `alarm`, `set_alarm`, `alarm_sound`, `set_alarm_sound`, `counter`, `set_counter` |
+| Автовыдача результата | `write(":FETC:AUTO ON")`, `query(":FETC:AUTO?")` — в методы не вынесена: мешает синхронной работе |
+
 ## Почему так
 
 Сложные подсистемы (LIST, Battery, Transient, анализатор DP800) имеют десятки взаимозависимых

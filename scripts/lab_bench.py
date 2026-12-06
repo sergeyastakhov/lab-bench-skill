@@ -16,6 +16,8 @@ Examples::
     python lab_bench.py scope-state
     python lab_bench.py scope-waveform --channel 1 --csv scope.csv
     python lab_bench.py scope-screenshot --path scope.bmp
+    python lab_bench.py lcr-state
+    python lab_bench.py lcr-read --primary C --secondary D --freq 1k --level 1 --speed FAST
 
 Every subcommand that energises something switches it off on exit, including on
 errors and Ctrl+C.
@@ -38,6 +40,7 @@ from drivers import available_drivers, load_driver
 from drivers.dl3000 import Dl3000
 from drivers.dp800 import Dp800
 from drivers.mso5000 import Mso5000
+from drivers.ut622 import RANGES, Ut622
 from transport import ScpiError
 
 
@@ -65,6 +68,10 @@ def load_for(args: argparse.Namespace) -> Dl3000:
 
 def scope_for(args: argparse.Namespace) -> Mso5000:
     return open_instrument(args.bench, args.scope, args.timeout)
+
+
+def lcr_for(args: argparse.Namespace) -> Ut622:
+    return open_instrument(args.bench, args.lcr, args.timeout)
 
 
 def emit(payload: Any, as_json: bool) -> None:
@@ -110,6 +117,83 @@ def load_state(load: Dl3000) -> dict[str, Any]:
         "measured_power": reading.power,
         "questionable": load.questionable(),
     }
+
+
+def lcr_state(meter: Ut622) -> dict[str, Any]:
+    reading = meter.trigger()
+    return {
+        "idn": meter.idn,
+        "model": meter.model_name,
+        "primary": meter.primary(),
+        "secondary": meter.secondary(),
+        "frequency_hz": meter.frequency(),
+        "level_v": meter.level(),
+        "speed": meter.speed(),
+        "range_ohm": meter.range_ohm(),
+        "auto_range": meter.auto_range(),
+        "equivalent": meter.equivalent(),
+        "trigger": meter.trigger_source(),
+        "compare": meter.compare_state(),
+        "tolerance_percent": meter.tolerance(),
+        "nominal": meter.nominal(),
+        "alarm": meter.alarm(),
+        "counter": meter.counter(),
+        "primary_value": reading.primary,
+        "secondary_value": reading.secondary,
+        "verdict": reading.compare,
+    }
+
+
+def cmd_lcr_id(args: argparse.Namespace) -> int:
+    with lcr_for(args) as meter:
+        emit(
+            {
+                "idn": meter.idn,
+                "model": meter.model,
+                "model_name": meter.model_name,
+                "serial": meter.serial,
+                "firmware": meter.firmware,
+                "frequencies_hz": list(meter.frequencies),
+                "supports_dcr": meter.supports_dcr,
+                "ranges_ohm": list(RANGES),
+            },
+            args.json,
+        )
+    return 0
+
+
+def cmd_lcr_state(args: argparse.Namespace) -> int:
+    with lcr_for(args) as meter:
+        emit(lcr_state(meter), args.json)
+    return 0
+
+
+def cmd_lcr_read(args: argparse.Namespace) -> int:
+    with lcr_for(args) as meter:
+        reading = meter.measure(
+            primary=args.primary,
+            secondary=args.secondary,
+            frequency=args.freq,
+            level=args.level,
+            speed=args.speed,
+            range_index=args.range,
+            auto_range=False if args.hold else (True if args.auto else None),
+            equivalent=args.equivalent,
+        )
+        emit(
+            {
+                "primary": meter.primary(),
+                "secondary": meter.secondary(),
+                "frequency_hz": meter.frequency(),
+                "level_v": meter.level(),
+                "speed": meter.speed(),
+                "primary_value": reading.primary,
+                "secondary_value": reading.secondary,
+                "verdict": reading.compare,
+            },
+            args.json,
+        )
+    return 0
 
 
 def cmd_list(args: argparse.Namespace) -> int:
@@ -482,6 +566,15 @@ def cmd_scope_la(args: argparse.Namespace) -> int:
     return 0
 
 
+def frequency_hz(text: str) -> float:
+    """Parse a test frequency: ``100``, ``1k``, ``10kHz``."""
+    value = text.strip().lower().removesuffix("hz")
+    factor = 1.0
+    if value.endswith("k"):
+        value, factor = value[:-1], 1e3
+    return float(value) * factor
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Laboratory bench control")
     parser.add_argument(
@@ -496,6 +589,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--scope", default=None, help="oscilloscope entry name from the inventory"
+    )
+    parser.add_argument(
+        "--lcr", default=None, help="LCR meter entry name from the inventory"
     )
     parser.add_argument(
         "--timeout",
@@ -548,6 +644,27 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser(
         "scope-options", help="show configured/reported options"
     ).set_defaults(func=cmd_scope_options)
+
+    sub.add_parser("lcr-id", help="print the LCR meter identity").set_defaults(
+        func=cmd_lcr_id
+    )
+    sub.add_parser(
+        "lcr-state", help="dump the LCR meter settings and a reading"
+    ).set_defaults(func=cmd_lcr_state)
+
+    lcr_read = sub.add_parser("lcr-read", help="configure and read the LCR meter")
+    lcr_read.add_argument("--primary", choices=("L", "C", "R", "Z", "DCR"))
+    lcr_read.add_argument("--secondary", choices=("D", "Q", "X", "DEG", "RAD", "ESR"))
+    lcr_read.add_argument(
+        "--freq", type=frequency_hz, help="test frequency: 100, 120, 1k, 10k, 100k"
+    )
+    lcr_read.add_argument("--level", type=float, help="test level in V: 0.1, 0.3, 1.0")
+    lcr_read.add_argument("--speed", choices=("FAST", "MEDIUM", "SLOW"))
+    lcr_read.add_argument("--range", type=int, choices=range(len(RANGES)))
+    lcr_read.add_argument("--auto", action="store_true", help="auto range")
+    lcr_read.add_argument("--hold", action="store_true", help="hold the current range")
+    lcr_read.add_argument("--equivalent", choices=("SER", "PAR"))
+    lcr_read.set_defaults(func=cmd_lcr_read)
 
     scope_awg = sub.add_parser("scope-awg", help="read or set the built-in AWG")
     scope_awg.add_argument("--channel", type=int, default=1, choices=(1, 2))
@@ -632,6 +749,8 @@ def _resolve_names(args: argparse.Namespace, bench: BenchConfig) -> None:
         args.load = args.load or bench.default_for("load")
     if args.command.startswith("scope-"):
         args.scope = args.scope or bench.default_for("scope")
+    if args.command.startswith("lcr-"):
+        args.lcr = args.lcr or bench.default_for("lcr")
 
 
 def main(argv: list[str] | None = None) -> int:

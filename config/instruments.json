@@ -2,7 +2,8 @@
   "defaults": {
     "psu": "dp832",
     "load": "dl3031a",
-    "scope": "mso5074"
+    "scope": "mso5074",
+    "lcr": "ut622c"
   },
   "instruments": {
     "dp832": {
@@ -39,6 +40,13 @@
         "BND",
         "PLA2216"
       ]
+    },
+    "ut622c": {
+      "driver": "ut622",
+      "model": "UT622C",
+      "resource": "ASRL7::INSTR",
+      "timeout": 5.0,
+      "description": "UNI-T UT622C LCR meter, 100 Hz - 100 kHz, USB serial 9600 8N1"
     }
   }
 }
