@@ -309,6 +309,12 @@ class Ut622(ScpiDevice):
         return RANGES[self.range_index()]
 
     def set_range(self, index: int) -> None:
+        """Hold one range; a range that does not match the DUT reads garbage.
+
+        The meter has no out-of-range flag in SCPI: on a 120 Ohm resistor the
+        1 kOhm range reports 179 Ohm without any error, so keep auto range on
+        unless the expected value is known.
+        """
         if not 0 <= index < len(RANGES):
             allowed = ", ".join(
                 f"{position}={value:g}" for position, value in enumerate(RANGES)
