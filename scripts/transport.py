@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import threading
+import time
 from dataclasses import dataclass
 from typing import Self
 
@@ -105,14 +106,37 @@ class PyVisaTransport:
                 ) from exc
         return self._manager
 
+    # The Rigol LAN stack occasionally accepts the TCP connection and then never
+    # answers the VISA handshake; a second attempt a moment later succeeds.
+    OPEN_ATTEMPTS = 3
+    OPEN_PAUSE_S = 0.8
+
     def open(self) -> None:
         with self._lock:
             if self._session is not None:
                 return
-            try:
-                session = self._resource_manager().open_resource(self.resource)
-            except VisaIOError as exc:
-                raise ScpiError(f"cannot open {self.resource!r}: {exc}") from exc
+            session = None
+            last_error: Exception | None = None
+            for attempt in range(self.OPEN_ATTEMPTS):
+                try:
+                    session = self._resource_manager().open_resource(self.resource)
+                    break
+                except VisaIOError as exc:
+                    last_error = exc
+                except Exception as exc:  # noqa: BLE001 - pyvisa-py raises bare Exception
+                    last_error = exc
+                if attempt + 1 < self.OPEN_ATTEMPTS:
+                    _LOGGER.debug(
+                        "reopening %s after a failed attempt %d: %s",
+                        self.resource,
+                        attempt + 1,
+                        last_error,
+                    )
+                    time.sleep(self.OPEN_PAUSE_S)
+            if session is None:
+                raise ScpiError(
+                    f"cannot open {self.resource!r}: {last_error}"
+                ) from last_error
             try:
                 session.timeout = int(self.timeout * 1000)
                 session.read_termination = "\n"
