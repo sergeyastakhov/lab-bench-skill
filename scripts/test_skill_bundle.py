@@ -1,8 +1,9 @@
 """Раскладка навыка: корень репозитория должен быть корнем навыка.
 
-Проверяется то, что ломается при переносе и клонировании: `SKILL.md` в корне, разбираемый
-frontmatter с годным именем, существование справочников, на которые ссылается навык, установочная
-команда в README и отсутствие упоминаний посторонних платформ.
+Проверяется то, что ломается при переносе и клонировании: `SKILL.md` в корне, годный frontmatter
+(в том числе разбираемый как YAML — двоеточие с пробелом в описании ломает показ на GitHub),
+существование справочников, на которые ссылается навык, установочная команда в README и отсутствие
+упоминаний посторонних платформ.
 """
 
 from __future__ import annotations
@@ -10,6 +11,11 @@ from __future__ import annotations
 import re
 import unittest
 from pathlib import Path
+
+try:  # PyYAML есть не всегда: в CI он ставится отдельно, локально приходит с Home Assistant
+    import yaml
+except ImportError:  # pragma: no cover - зависит от окружения, а не от кода навыка
+    yaml = None  # type: ignore[assignment]
 
 BUNDLE = Path(__file__).resolve().parents[1]
 SKILL = BUNDLE / "SKILL.md"
@@ -21,25 +27,94 @@ REPO_URL = "https://github.com/sergeyastakhov/lab-bench-skill.git"
 UNRELATED_PLATFORM = re.compile(r"(?i)home\s*assistant|homeassistant|\bhass\b")
 
 
-def frontmatter(text: str) -> dict[str, str]:
-    """Поля frontmatter между первыми двумя строками `---`."""
+def frontmatter_lines(text: str) -> list[str]:
+    """Строки между первым и вторым `---`; пустой список, если заголовка нет."""
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
+        return []
+    end = next(
+        (
+            index
+            for index, line in enumerate(lines[1:], start=1)
+            if line.strip() == "---"
+        ),
+        None,
+    )
+    return [] if end is None else lines[1:end]
+
+
+def frontmatter_problems(text: str) -> list[str]:
+    """Чем заголовок плох как YAML; пустой список — годен.
+
+    Отдельная функция, чтобы правило проверялось на заведомо битом образце: наивный разбор по
+    первому `:` пропускает двоеточие с пробелом в значении, а на нём падает показ на GitHub.
+    """
+    lines = frontmatter_lines(text)
+    if not lines:
+        return ["нет заголовка между ---"]
+    problems: list[str] = []
+    for line in lines:
+        key, separator, value = line.partition(":")
+        if not separator or not key.strip():
+            problems.append(f"не поле заголовка: {line!r}")
+            continue
+        value = value.strip()
+        quoted = len(value) >= 2 and value[0] in {"'", '"'} and value[-1] == value[0]
+        if quoted:
+            continue
+        if ": " in value:
+            problems.append(f"двоеточие с пробелом в значении: {line!r}")
+        if " #" in value:
+            problems.append(f"решётка с пробелом начинает комментарий: {line!r}")
+    if yaml is not None:
+        try:
+            parsed = yaml.safe_load("\n".join(lines))
+        except yaml.YAMLError as error:
+            problems.append(f"YAML не разбирается: {error}")
+        else:
+            if not isinstance(parsed, dict):
+                problems.append("заголовок не отображение ключ-значение")
+    return problems
+
+
+def frontmatter(text: str) -> dict[str, str]:
+    """Поля frontmatter. Настоящий YAML, если он есть, иначе построчный разбор полей."""
+    block = "\n".join(frontmatter_lines(text))
+    if not block:
         return {}
+    if yaml is not None:
+        parsed = yaml.safe_load(block)
+        if not isinstance(parsed, dict):
+            return {}
+        return {
+            str(key): value for key, value in parsed.items() if isinstance(value, str)
+        }
     fields: dict[str, str] = {}
-    for line in lines[1:]:
-        if line.strip() == "---":
-            return fields
+    for line in block.splitlines():
         key, separator, value = line.partition(":")
         if separator:
             fields[key.strip()] = value.strip()
-    return {}
+    return fields
 
 
 class BundleTests(unittest.TestCase):
     def test_the_skill_file_is_at_the_repository_root(self) -> None:
         """Иначе `git clone` в `.agents/skills/<имя>` не даёт навыка."""
         self.assertTrue(SKILL.is_file(), f"нет {SKILL}")
+
+    def test_the_frontmatter_is_valid_yaml(self) -> None:
+        """Двоеточие с пробелом в значении ломает разбор заголовка на GitHub и в каталоге."""
+        self.assertEqual(frontmatter_problems(SKILL.read_text(encoding="utf-8")), [])
+
+    def test_the_frontmatter_check_catches_a_broken_line(self) -> None:
+        """Сама проверка должна ловить тот случай, из-за которого её и добавили."""
+        broken = "---\nname: lab-bench\ndescription: стенд: управление\n---\n\n# Тело\n"
+        quoted = (
+            '---\nname: lab-bench\ndescription: "стенд: управление"\n---\n\n# Тело\n'
+        )
+
+        self.assertTrue(frontmatter_problems(broken))
+        self.assertEqual(frontmatter_problems(quoted), [])
 
     def test_the_frontmatter_names_a_catalog_skill(self) -> None:
         """Имя адресует навык, описание показывается в каталоге без загрузки тела."""
