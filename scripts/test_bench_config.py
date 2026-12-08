@@ -110,6 +110,92 @@ class ConfigTests(unittest.TestCase):
                 load_bench_config(path)
 
 
+class BenchDescriptionTests(unittest.TestCase):
+    """Состав стенда - часть конфига, а не кода: другой набор не требует правок в навыке."""
+
+    def test_the_shipped_config_describes_the_bench(self) -> None:
+        config = load_bench_config()
+
+        self.assertTrue(config.bench.name, "у стенда должно быть имя")
+        self.assertTrue(config.bench.equipment, "состав стенда пуст")
+        roles = {item.role for item in config.bench.equipment}
+        self.assertIn("dmm", roles, "мультиметр - эталон, его роль должна быть описана")
+        for item in config.bench.equipment:
+            self.assertTrue(item.model, f"у {item.role} нет модели")
+
+    def test_every_configured_instrument_has_a_role_and_firmware(self) -> None:
+        config = load_bench_config()
+
+        for name, entry in config.instruments.items():
+            with self.subTest(instrument=name):
+                self.assertTrue(entry.role, f"{name}: не описано, чем он занят")
+                self.assertTrue(entry.firmware, f"{name}: нет версии прошивки")
+
+    def test_every_configured_driver_is_installed(self) -> None:
+        config = load_bench_config()
+        installed = set(available_drivers())
+
+        for name, entry in config.instruments.items():
+            with self.subTest(instrument=name):
+                self.assertIn(
+                    entry.driver, installed, f"{name}: драйвера {entry.driver} нет"
+                )
+
+    def test_a_config_without_a_bench_section_still_loads(self) -> None:
+        """Минимальный стенд - один прибор; описание состава необязательно."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "bench.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "instruments": {
+                            "dp832": {
+                                "driver": "dp800",
+                                "model": "DP832",
+                                "resource": "TCPIP0::1::2::SOCKET",
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            config = load_bench_config(path)
+
+            self.assertEqual(config.bench.name, "")
+            self.assertEqual(config.bench.equipment, ())
+            self.assertEqual(config.instrument("dp832").role, "")
+
+    def test_bench_equipment_is_validated(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            for broken in (
+                {"equipment": [{"model": "APPA 109N"}]},
+                {"equipment": [{"role": "dmm"}]},
+                {
+                    "equipment": [
+                        {"role": "dmm", "model": "APPA 109N", "channel": "два"}
+                    ]
+                },
+                {"notes": "одна строка вместо списка"},
+            ):
+                path = Path(folder) / "bench.json"
+                payload = {
+                    "bench": broken,
+                    "instruments": {
+                        "dp832": {
+                            "driver": "dp800",
+                            "model": "DP832",
+                            "resource": "TCPIP0::1::2::SOCKET",
+                        }
+                    },
+                }
+                path.write_text(json.dumps(payload), encoding="utf-8")
+                with (
+                    self.subTest(broken=broken),
+                    self.assertRaises((TypeError, ValueError)),
+                ):
+                    load_bench_config(path)
+
+
 class DriverTests(unittest.TestCase):
     def test_builtin_drivers_are_found_by_name(self) -> None:
         self.assertIs(load_driver("dp800"), Dp800)

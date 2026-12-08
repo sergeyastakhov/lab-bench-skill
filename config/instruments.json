@@ -1,4 +1,40 @@
 {
+  "bench": {
+    "name": "Стенд разработки",
+    "description": "Один источник питания, одна электронная нагрузка, один осциллограф с двумя пробниками и один LCR-метр; всё, кроме мультиметра и пробников, управляется по SCPI по локальной сети или USB.",
+    "updated": "2026-12-08",
+    "equipment": [
+      {
+        "role": "dmm",
+        "model": "APPA 109N",
+        "notes": "Ручной мультиметр, 20 000 отсчётов, DC ±0,06 %. Интерфейса нет: отсчёт снимает человек. Эталон напряжения и тока на этом стенде."
+      },
+      {
+        "role": "scope-probe-differential",
+        "model": "Micsig DP10007",
+        "channel": 1,
+        "notes": "10X/100X, ±70/±700 В. Им снимаются уровни на шине, падение на шунте, пульсации питания."
+      },
+      {
+        "role": "scope-probe-current",
+        "model": "Micsig CP2100B",
+        "channel": 2,
+        "notes": "10 А/100 А, 0,1/0,01 В/А. Выходит на режим около 30 с после включения и после смены тока."
+      },
+      {
+        "role": "usb-rs485",
+        "model": "FTDI USB-RS485",
+        "resource": "COM6",
+        "notes": "Переходник к шине испытуемых модулей. Встроенного терминатора нет (3,22 кОм между A и B)."
+      }
+    ],
+    "notes": [
+      "Источник и нагрузка стоят на разных адресах: оба TCPIP-сокета 5555, приборы в одной подсети.",
+      "Осциллограф управляется по TCPIP; пробники — насадки на его каналы, команд у них нет.",
+      "LCR-метр — единственный последовательный прибор: нужен pyserial и свободный COM-порт.",
+      "Эталоном служит мультиметр, а не приборы стенда: у источника readback смещён, у клещей ±(3 % + 50 мА)."
+    ]
+  },
   "defaults": {
     "psu": "dp832",
     "load": "dl3031a",
@@ -11,21 +47,30 @@
       "model": "DP832",
       "resource": "TCPIP0::192.168.1.90::5555::SOCKET",
       "timeout": 3.0,
-      "description": "Rigol DP832, 3 channels, 30/30/5 V, 3 A"
+      "firmware": "00.01.14",
+      "serial": "DP8C204905416",
+      "description": "Rigol DP832, 3 channels, 30/30/5 V, 3 A",
+      "role": "Питание испытуемого устройства, развёртки, поведение на ограничении тока и напряжения"
     },
     "dl3031a": {
       "driver": "dl3000",
       "model": "DL3031A",
       "resource": "TCPIP0::192.168.1.98::5555::SOCKET",
       "timeout": 3.0,
-      "description": "Rigol DL3031A, 150 V / 60 A / 350 W electronic load"
+      "firmware": "00.01.05",
+      "serial": "DL3A281200339",
+      "description": "Rigol DL3031A, 150 V / 60 A / 350 W electronic load",
+      "role": "Ступенчатая нагрузка, CC/CV/CR/CW, динамические профили"
     },
     "mso5074": {
       "driver": "mso5000",
       "model": "MSO5074",
       "resource": "TCPIP0::192.168.1.51::5555::SOCKET",
       "timeout": 10.0,
+      "firmware": "00.01.03",
+      "serial": "MS5A211901954",
       "description": "Rigol MSO5074, 4 channels, 70 MHz, 8 GSa/s",
+      "role": "Осциллограммы, измерения, скриншоты, декодирование шин",
       "options": [
         "AWG",
         "COMP",
@@ -46,7 +91,9 @@
       "model": "UT622C",
       "resource": "ASRL7::INSTR",
       "timeout": 5.0,
-      "description": "UNI-T UT622C LCR meter, 100 Hz - 100 kHz, USB serial 9600 8N1"
+      "firmware": "Ver1.1.2026",
+      "description": "UNI-T UT622C LCR meter, 100 Hz - 100 kHz, USB serial 9600 8N1",
+      "role": "L/C/R/Z с D/Q/ESR, развёртка по частоте, отбраковка по допуску"
     }
   }
 }

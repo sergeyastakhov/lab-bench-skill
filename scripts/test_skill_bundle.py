@@ -156,6 +156,27 @@ class BundleTests(unittest.TestCase):
             missing, [], f"SKILL.md ссылается на отсутствующие файлы: {missing}"
         )
 
+    def test_the_texts_are_plain_utf8_without_control_characters(self) -> None:
+        """Обратная кавычка в PowerShell превращает `b` в backspace: байт не виден, текст ломается."""
+        suffixes = {".md", ".json", ".py", ".yml", ".yaml", ".txt"}
+        for path in BUNDLE.rglob("*"):
+            if (
+                ".git" in path.parts
+                or not path.is_file()
+                or path.suffix not in suffixes
+            ):
+                continue
+            with self.subTest(path=str(path.relative_to(BUNDLE))):
+                data = path.read_bytes()
+                self.assertFalse(data.startswith(b"\xef\xbb\xbf"), "BOM")
+                data.decode("utf-8")
+                stray = [
+                    byte
+                    for byte in data
+                    if byte < 0x20 and byte not in (0x09, 0x0A, 0x0D)
+                ]
+                self.assertEqual(stray, [], f"управляющие байты: {stray}")
+
     def test_the_readme_shows_the_link_install(self) -> None:
         """Подключение по ссылке — единственный способ установки, он должен быть в README."""
         text = README.read_text(encoding="utf-8")

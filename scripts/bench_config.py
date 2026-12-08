@@ -1,12 +1,24 @@
 """Load the bench inventory from a JSON file.
 
-The driver code does not know which instrument sits at which address.  That
-lives in ``config/instruments.json`` so a second bench can be described without
-touching the Python modules.
+The driver code does not know which instrument sits at which address, and it does not
+know which instruments make up a particular bench.  Both live in
+``config/instruments.json``: the ``instruments`` section is the machine inventory, the
+``bench`` section describes this physical bench - its name, the equipment that has no
+driver (multimeter, probes, adapters) and notes about how it is wired.  A second bench
+is then a second copy of the file, without touching the Python modules.
 
 Shape::
 
     {
+      "bench": {
+        "name": "Стенд разработки",
+        "description": "optional",
+        "updated": "2026-12-08",
+        "equipment": [
+          {"role": "dmm", "model": "APPA 109N", "notes": "optional", "channel": 2}
+        ],
+        "notes": ["optional"]
+      },
       "defaults": {"psu": "dp832", "load": "dl3031a"},
       "instruments": {
         "dp832": {
@@ -14,6 +26,9 @@ Shape::
           "model": "DP832",
           "resource": "TCPIP0::192.168.1.90::5555::SOCKET",
           "timeout": 3.0,
+          "role": "optional, what this instrument does on this bench",
+          "firmware": "optional",
+          "serial": "optional",
           "description": "optional"
         }
       }
@@ -22,17 +37,21 @@ Shape::
 ``driver`` names a module in ``scripts/drivers``; ``resource`` is any PyVISA resource string
 (raw socket, VXI-11, USB, serial).  ``timeout`` is in seconds.  ``options`` lists installed
 features when the instrument does not report them reliably (e.g. MSO5000 AWG/PLA2216).
+``bench`` and every field inside it are optional: a minimal inventory without a bench
+description still loads.
 """
 
 from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 __all__ = [
     "BenchConfig",
+    "BenchInfo",
+    "EquipmentItem",
     "InstrumentConfig",
     "default_config_path",
     "load_bench_config",
@@ -52,15 +71,48 @@ class InstrumentConfig:
     timeout: float = 3.0
     description: str = ""
     options: tuple[str, ...] = ()
+    role: str = ""
+    firmware: str = ""
+    serial: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class EquipmentItem:
+    """Equipment on the bench that has no driver: a meter, a probe, an adapter."""
+
+    role: str
+    model: str
+    notes: str = ""
+    resource: str = ""
+    channel: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class BenchInfo:
+    """What this particular bench consists of."""
+
+    name: str = ""
+    description: str = ""
+    updated: str = ""
+    equipment: tuple[EquipmentItem, ...] = ()
+    notes: tuple[str, ...] = field(default=())
+
+    def describe(self) -> str:
+        """One line for logs and `list`: name plus the drivers and the extra equipment."""
+        parts = [self.name or "unnamed bench"]
+        if self.equipment:
+            parts.append(", ".join(item.model for item in self.equipment))
+        return " | ".join(parts)
 
 
 @dataclass(frozen=True, slots=True)
 class BenchConfig:
-    """The whole bench: instruments plus the default role mapping."""
+    """The whole bench: instruments, the bench description and the role defaults."""
 
     instruments: Mapping[str, InstrumentConfig]
     defaults: Mapping[str, str]
     source: Path
+    bench: BenchInfo = field(default_factory=BenchInfo)
 
     def instrument(self, name: str) -> InstrumentConfig:
         """Return one instrument by name, with a helpful error."""
@@ -136,6 +188,14 @@ def load_bench_config(path: str | Path | None = None) -> BenchConfig:
             raise TypeError(
                 f"{source}: instrument {name!r} description must be a string"
             )
+        extras: dict[str, str] = {}
+        for extra in ("role", "firmware", "serial"):
+            value = entry.get(extra, "")
+            if not isinstance(value, str):
+                raise TypeError(
+                    f"{source}: instrument {name!r} {extra} must be a string"
+                )
+            extras[extra] = value
         if not isinstance(raw_options, list):
             raise TypeError(f"{source}: instrument {name!r} options must be a list")
         options: list[str] = []
@@ -153,6 +213,7 @@ def load_bench_config(path: str | Path | None = None) -> BenchConfig:
             timeout=float(timeout),
             description=description,
             options=tuple(options),
+            **extras,
         )
 
     raw_defaults = raw.get("defaults", {})
@@ -168,4 +229,75 @@ def load_bench_config(path: str | Path | None = None) -> BenchConfig:
             )
         defaults[role] = name
 
-    return BenchConfig(instruments=instruments, defaults=defaults, source=source)
+    return BenchConfig(
+        instruments=instruments,
+        defaults=defaults,
+        source=source,
+        bench=_load_bench_info(raw.get("bench"), source),
+    )
+
+
+def _load_bench_info(raw: object, source: Path) -> BenchInfo:
+    """The optional bench description: what this physical bench consists of."""
+    if raw is None:
+        return BenchInfo()
+    if not isinstance(raw, dict):
+        raise TypeError(f"{source}: 'bench' must be an object")
+    name = raw.get("name", "")
+    if not isinstance(name, str):
+        raise TypeError(f"{source}: bench name must be a string")
+    description = raw.get("description", "")
+    updated = raw.get("updated", "")
+    for label, value in (("description", description), ("updated", updated)):
+        if not isinstance(value, str):
+            raise TypeError(f"{source}: bench {label} must be a string")
+
+    raw_equipment = raw.get("equipment", [])
+    if not isinstance(raw_equipment, list):
+        raise TypeError(f"{source}: bench equipment must be a list")
+    equipment: list[EquipmentItem] = []
+    for entry in raw_equipment:
+        if not isinstance(entry, dict):
+            raise TypeError(f"{source}: bench equipment entries must be objects")
+        role = entry.get("role")
+        model = entry.get("model")
+        if not isinstance(role, str) or not role.strip():
+            raise ValueError(f"{source}: bench equipment needs a role")
+        if not isinstance(model, str) or not model.strip():
+            raise ValueError(f"{source}: bench equipment {role!r} needs a model")
+        notes = entry.get("notes", "")
+        resource = entry.get("resource", "")
+        channel = entry.get("channel")
+        if not isinstance(notes, str) or not isinstance(resource, str):
+            raise TypeError(
+                f"{source}: bench equipment {role!r} text fields must be strings"
+            )
+        if channel is not None and (
+            not isinstance(channel, int) or isinstance(channel, bool)
+        ):
+            raise TypeError(
+                f"{source}: bench equipment {role!r} channel must be an integer"
+            )
+        equipment.append(
+            EquipmentItem(
+                role=role.strip(),
+                model=model.strip(),
+                notes=notes,
+                resource=resource.strip(),
+                channel=channel,
+            )
+        )
+
+    raw_notes = raw.get("notes", [])
+    if not isinstance(raw_notes, list) or any(
+        not isinstance(note, str) for note in raw_notes
+    ):
+        raise TypeError(f"{source}: bench notes must be a list of strings")
+
+    return BenchInfo(
+        name=name,
+        description=description,
+        updated=updated,
+        equipment=tuple(equipment),
+        notes=tuple(raw_notes),
+    )

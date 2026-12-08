@@ -200,6 +200,22 @@ def cmd_list(args: argparse.Namespace) -> int:
     config = args.bench
     payload = {
         "config": str(config.source),
+        "bench": {
+            "name": config.bench.name,
+            "description": config.bench.description,
+            "updated": config.bench.updated,
+            "equipment": [
+                {
+                    "role": item.role,
+                    "model": item.model,
+                    "channel": item.channel,
+                    "resource": item.resource,
+                    "notes": item.notes,
+                }
+                for item in config.bench.equipment
+            ],
+            "notes": list(config.bench.notes),
+        },
         "defaults": dict(config.defaults),
         "available_drivers": available_drivers(),
         "instruments": {
@@ -208,6 +224,9 @@ def cmd_list(args: argparse.Namespace) -> int:
                 "model": entry.model,
                 "resource": entry.resource,
                 "timeout": entry.timeout,
+                "role": entry.role,
+                "firmware": entry.firmware,
+                "serial": entry.serial,
                 "description": entry.description,
             }
             for name, entry in config.instruments.items()
