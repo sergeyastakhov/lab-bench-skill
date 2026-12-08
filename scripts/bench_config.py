@@ -78,13 +78,14 @@ class InstrumentConfig:
 
 @dataclass(frozen=True, slots=True)
 class EquipmentItem:
-    """Equipment on the bench that has no driver: a meter, a probe, an adapter."""
+    """Equipment on the bench that has no driver: a meter, a probe, an adapter, a standard."""
 
     role: str
     model: str
     notes: str = ""
     resource: str = ""
     channel: int | None = None
+    values: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -268,6 +269,7 @@ def _load_bench_info(raw: object, source: Path) -> BenchInfo:
         notes = entry.get("notes", "")
         resource = entry.get("resource", "")
         channel = entry.get("channel")
+        raw_values = entry.get("values", [])
         if not isinstance(notes, str) or not isinstance(resource, str):
             raise TypeError(
                 f"{source}: bench equipment {role!r} text fields must be strings"
@@ -278,6 +280,12 @@ def _load_bench_info(raw: object, source: Path) -> BenchInfo:
             raise TypeError(
                 f"{source}: bench equipment {role!r} channel must be an integer"
             )
+        if not isinstance(raw_values, list) or any(
+            not isinstance(value, str) or not value.strip() for value in raw_values
+        ):
+            raise TypeError(
+                f"{source}: bench equipment {role!r} values must be non-empty strings"
+            )
         equipment.append(
             EquipmentItem(
                 role=role.strip(),
@@ -285,6 +293,7 @@ def _load_bench_info(raw: object, source: Path) -> BenchInfo:
                 notes=notes,
                 resource=resource.strip(),
                 channel=channel,
+                values=tuple(value.strip() for value in raw_values),
             )
         )
 

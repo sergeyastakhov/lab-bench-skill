@@ -123,6 +123,21 @@ class BenchDescriptionTests(unittest.TestCase):
         for item in config.bench.equipment:
             self.assertTrue(item.model, f"у {item.role} нет модели")
 
+    def test_the_shipped_config_lists_the_reference_resistors(self) -> None:
+        """Набор эталонных резисторов - единственный эталон сопротивления на стенде."""
+        config = load_bench_config()
+        standards = {
+            item.role: item
+            for item in config.bench.equipment
+            if item.role == "resistance-standard"
+        }
+
+        self.assertEqual(list(standards), ["resistance-standard"], "набор не описан")
+        values = standards["resistance-standard"].values
+        self.assertIn("120 Ом", values)
+        self.assertIn("100 кОм", values)
+        self.assertGreaterEqual(len(values), 6)
+
     def test_every_configured_instrument_has_a_role_and_firmware(self) -> None:
         config = load_bench_config()
 
@@ -175,6 +190,12 @@ class BenchDescriptionTests(unittest.TestCase):
                         {"role": "dmm", "model": "APPA 109N", "channel": "два"}
                     ]
                 },
+                {
+                    "equipment": [
+                        {"role": "standard", "model": "RJ711", "values": "120 Ом"}
+                    ]
+                },
+                {"equipment": [{"role": "standard", "model": "RJ711", "values": [""]}]},
                 {"notes": "одна строка вместо списка"},
             ):
                 path = Path(folder) / "bench.json"

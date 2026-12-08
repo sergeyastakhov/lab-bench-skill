@@ -210,6 +210,7 @@ def cmd_list(args: argparse.Namespace) -> int:
                     "model": item.model,
                     "channel": item.channel,
                     "resource": item.resource,
+                    "values": list(item.values),
                     "notes": item.notes,
                 }
                 for item in config.bench.equipment
