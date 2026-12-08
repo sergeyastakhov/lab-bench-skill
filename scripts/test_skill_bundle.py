@@ -197,10 +197,15 @@ class BundleTests(unittest.TestCase):
         )
 
     def test_every_documented_image_exists(self) -> None:
-        """Битую картинку в README или docs/README видит каждый читатель."""
+        """Битую картинку в любом документе видит каждый читатель."""
+        documents = [
+            path
+            for path in BUNDLE.rglob("*.md")
+            if ".git" not in path.parts and path.is_file()
+        ]
         missing = [
             f"{document.relative_to(BUNDLE)} -> {target}"
-            for document in (README, BUNDLE / "docs" / "README.md")
+            for document in documents
             for target in IMAGE_PATTERN.findall(document.read_text(encoding="utf-8"))
             # Shields и прочие внешние картинки живут в интернете, не в репозитории.
             if not target.startswith(("http://", "https://"))
@@ -208,6 +213,15 @@ class BundleTests(unittest.TestCase):
         ]
 
         self.assertEqual(missing, [], f"битые ссылки на картинки: {missing}")
+
+    def test_the_standards_reference_has_the_resistor_photo(self) -> None:
+        """Семейство RJ711 описано вместе с иллюстрацией, иначе её не найти."""
+        standards = BUNDLE / "references" / "standards.md"
+        text = standards.read_text(encoding="utf-8")
+
+        self.assertIn("RJ711", text)
+        self.assertIn("docs/instruments/rj711.png", text)
+        self.assertIn("0,25 Вт", text)
 
 
 if __name__ == "__main__":
