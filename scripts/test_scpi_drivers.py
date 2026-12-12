@@ -297,6 +297,56 @@ class TimeoutPolicyTests(unittest.TestCase):
             server.close()
 
 
+class OutputVerificationTests(unittest.TestCase):
+    """A channel that stays off must be an error, not a quietly missing voltage."""
+
+    class StubTransport:
+        resource = "TCPIP0::stub::5555::SOCKET"
+
+        def __init__(self, accept: bool) -> None:
+            self.accept = accept
+            self.state = False
+            self.writes: list[str] = []
+
+        def close(self) -> None:
+            pass
+
+        def write(self, command: str) -> None:
+            self.writes.append(command)
+            if self.accept and command.startswith(":OUTPut CH1,ON"):
+                self.state = True
+
+        def query_bool(self, command: str) -> bool:
+            return self.state
+
+    def supply(
+        self, accept: bool
+    ) -> tuple[Dp800, OutputVerificationTests.StubTransport]:
+        psu = Dp800("TCPIP0::stub::5555::SOCKET", "DP832", verify_model=False)
+        stub = self.StubTransport(accept)
+        psu.transport = stub
+        return psu, stub
+
+    def test_a_channel_that_switches_on_is_accepted(self) -> None:
+        psu, stub = self.supply(accept=True)
+
+        psu.output(1, True)
+
+        self.assertTrue(stub.state)
+        self.assertEqual(stub.writes, [":OUTPut CH1,ON"])
+
+    def test_a_channel_that_stays_off_names_the_protections(self) -> None:
+        """A latched OVP/OCP flag leaves the output off without an SCPI error."""
+        psu, stub = self.supply(accept=False)
+
+        with self.assertRaises(InstrumentError) as caught:
+            psu.output(1, True)
+
+        self.assertIn("did not switch on", str(caught.exception))
+        self.assertIn("OVP/OCP", str(caught.exception))
+        self.assertFalse(stub.state)
+
+
 class PowerCycleTests(unittest.TestCase):
     class FakePsu:
         def __init__(self) -> None:

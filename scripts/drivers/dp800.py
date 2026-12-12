@@ -249,7 +249,21 @@ class Dp800(ScpiDevice):
 
     # -- output ------------------------------------------------------------
     def output(self, channel: int, on: bool) -> None:
+        """Switch the channel and confirm it.
+
+        A latched OVP/OCP flag makes the instrument ignore ``ON`` and leave the
+        channel off without an error in the queue, so the command alone proves
+        nothing: the readback does. ``clear_protection`` drops the flag without
+        switching the output on.
+        """
         self.write(f":OUTPut {self._ch(channel)},{'ON' if on else 'OFF'}")
+        state = self.output_state(channel)
+        if state != on:
+            raise InstrumentError(
+                f"{self._ch(channel)} did not switch {'on' if on else 'off'}: "
+                f"the instrument reports {'on' if state else 'off'}; "
+                "a latched OVP/OCP flag blocks the output (see clear_protection)"
+            )
 
     def output_state(self, channel: int) -> bool:
         return self.transport.query_bool(f":OUTPut:STATe? {self._ch(channel)}")

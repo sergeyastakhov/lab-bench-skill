@@ -360,14 +360,14 @@ def cmd_psu_off(args: argparse.Namespace) -> int:
 
 
 def cmd_load_set(args: argparse.Namespace) -> int:
+    """Set the static mode and level.
+
+    ``function_mode()`` is deliberately not checked: on this firmware the query
+    keeps answering ``WAV`` while the input holds a static CC setpoint, so a
+    mismatch says nothing about the panel. See references/dl3000-facts.md.
+    """
     with load_for(args) as load:
         try:
-            if load.function_mode() != "FIX":
-                print(
-                    f"warning: the load reports function mode {load.function_mode()}, "
-                    "the front panel is probably on the waveform screen",
-                    file=sys.stderr,
-                )
             if not load.input_state():
                 load.set_mode(args.mode)
                 load.set_level(args.level, args.mode)
