@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import unittest
 from typing import Any
+from unittest.mock import patch
 
 from drivers.appa100 import FRAME_SIZE, REQUEST, Appa100, parse_frame
 from serial_link import SerialLink, port_from_resource
@@ -374,10 +375,24 @@ class LinkTests(unittest.TestCase):
             SerialLink("COM8", factory=factory).open()
         self.assertIn("cannot switch", str(caught.exception))
 
-    def test_the_inventory_may_name_the_port_either_way(self) -> None:
-        self.assertEqual(port_from_resource("ASRL8::INSTR"), "COM8")
-        self.assertEqual(port_from_resource("COM8"), "COM8")
-        self.assertEqual(port_from_resource(" asrl3::instr "), "COM3")
+    def test_on_windows_the_pyvisa_spelling_becomes_a_com_port(self) -> None:
+        """CI runs on Linux, so the platform branch is pinned, not inherited."""
+        with patch("serial_link._is_windows", return_value=True):
+            self.assertEqual(port_from_resource("ASRL8::INSTR"), "COM8")
+            self.assertEqual(port_from_resource(" asrl3::instr "), "COM3")
+            self.assertEqual(port_from_resource("COM8"), "COM8")
+
+    def test_elsewhere_an_asrl_name_asks_for_the_real_port(self) -> None:
+        """No portable mapping exists: ASRL8 says nothing about /dev/ttyUSB0."""
+        with (
+            patch("serial_link._is_windows", return_value=False),
+            self.assertRaises(LinkError) as caught,
+        ):
+            port_from_resource("ASRL8::INSTR")
+
+        self.assertIn("/dev/ttyUSB0", str(caught.exception))
+        with patch("serial_link._is_windows", return_value=False):
+            self.assertEqual(port_from_resource("/dev/ttyUSB0"), "/dev/ttyUSB0")
 
 
 if __name__ == "__main__":

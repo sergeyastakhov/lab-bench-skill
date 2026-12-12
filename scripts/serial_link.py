@@ -37,13 +37,20 @@ def port_from_resource(resource: str) -> str:
     The inventory is written in PyVISA terms for the SCPI instruments
     (``ASRL7::INSTR``); a serial meter can use either that form or the plain port
     name. On Windows PyVISA's ``ASRL<n>`` is COM<n>, so both spellings end up in
-    the same place; on other systems the plain name is the only usable form.
+    the same place. Elsewhere there is no portable mapping — ``ASRL8`` says
+    nothing about ``/dev/ttyUSB0`` — so the error asks for the real port name
+    instead of handing pyserial a string it cannot open.
     """
     value = resource.strip()
     match = _ASRL.match(value)
     if match is None:
         return value
-    return f"COM{match.group(1)}" if _is_windows() else value
+    if _is_windows():
+        return f"COM{match.group(1)}"
+    raise LinkError(
+        f"{value!r} is a PyVISA spelling and has no portable serial port name; "
+        "put the OS port name in the inventory instead (for example /dev/ttyUSB0)"
+    )
 
 
 def _is_windows() -> bool:  # pragma: no cover - depends on the platform, not on logic
