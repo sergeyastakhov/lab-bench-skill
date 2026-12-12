@@ -18,6 +18,8 @@ Examples::
     python lab_bench.py scope-screenshot --path scope.bmp
     python lab_bench.py lcr-state
     python lab_bench.py lcr-read --primary C --secondary D --freq 1k --level 1 --speed FAST
+    python lab_bench.py dmm-read
+    python lab_bench.py dmm-log --seconds 30 --interval 1 --csv dmm.csv
 
 Every subcommand that energises something switches it off on exit, including on
 errors and Ctrl+C.
@@ -30,18 +32,21 @@ import contextlib
 import csv
 import json
 import sys
+import time
 from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from bench import sweep_supply
 from bench_config import BenchConfig, load_bench_config
 from drivers import available_drivers, load_driver
+from drivers.appa100 import Appa100, Reading
 from drivers.dl3000 import Dl3000
 from drivers.dp800 import Dp800
 from drivers.mso5000 import Mso5000
 from drivers.ut622 import RANGES, Ut622
-from transport import ScpiError
+from transport import LinkError, ScpiError
 
 
 def open_instrument(
@@ -72,6 +77,10 @@ def scope_for(args: argparse.Namespace) -> Mso5000:
 
 def lcr_for(args: argparse.Namespace) -> Ut622:
     return open_instrument(args.bench, args.lcr, args.timeout)
+
+
+def dmm_for(args: argparse.Namespace) -> Appa100:
+    return open_instrument(args.bench, args.dmm, args.timeout)
 
 
 def emit(payload: Any, as_json: bool) -> None:
@@ -193,6 +202,70 @@ def cmd_lcr_read(args: argparse.Namespace) -> int:
             },
             args.json,
         )
+    return 0
+
+
+def dmm_payload(reading: Reading) -> dict[str, Any]:
+    return reading.as_dict()
+
+
+def warn_if_ac(reading: Reading) -> None:
+    """The meter measures AC until the blue key selects DC.
+
+    A DC value read in AC is the trap this bench already ran into, so the driver
+    reports the mode and the CLI says it out loud.
+    """
+    if reading.mode.is_ac:
+        print(
+            f"warning: the meter is in {reading.mode.name}, not DC; "
+            "press the blue key until the display shows DC",
+            file=sys.stderr,
+        )
+
+
+def cmd_dmm_read(args: argparse.Namespace) -> int:
+    with dmm_for(args) as dmm:
+        reading = dmm.read()
+        warn_if_ac(reading)
+        emit(dmm_payload(reading), args.json)
+    return 0
+
+
+def cmd_dmm_log(args: argparse.Namespace) -> int:
+    rows: list[dict[str, Any]] = []
+    warned = False
+    with dmm_for(args) as dmm:
+        deadline = time.monotonic() + args.seconds
+        while not rows or time.monotonic() < deadline:
+            started = time.monotonic()
+            reading = dmm.read()
+            if not warned:
+                warn_if_ac(reading)
+                warned = True
+            rows.append(
+                {
+                    "time": datetime.now().isoformat(timespec="milliseconds"),
+                    "mode": reading.mode.name,
+                    "value": reading.value,
+                    "unit": reading.unit,
+                    "value_si": reading.value_si,
+                    "overload": reading.overload,
+                }
+            )
+            pause = args.interval - (time.monotonic() - started)
+            if pause > 0:
+                time.sleep(pause)
+    target = Path(args.csv) if args.csv else None
+    if target is not None:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(
+                handle,
+                fieldnames=("time", "mode", "value", "unit", "value_si", "overload"),
+            )
+            writer.writeheader()
+            writer.writerows(rows)
+    emit({"rows": rows, "csv": str(target) if target else None}, args.json)
     return 0
 
 
@@ -614,6 +687,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--lcr", default=None, help="LCR meter entry name from the inventory"
     )
     parser.add_argument(
+        "--dmm", default=None, help="multimeter entry name from the inventory"
+    )
+    parser.add_argument(
         "--timeout",
         type=float,
         default=None,
@@ -685,6 +761,22 @@ def build_parser() -> argparse.ArgumentParser:
     lcr_read.add_argument("--hold", action="store_true", help="hold the current range")
     lcr_read.add_argument("--equivalent", choices=("SER", "PAR"))
     lcr_read.set_defaults(func=cmd_lcr_read)
+
+    sub.add_parser("dmm-read", help="read the multimeter once").set_defaults(
+        func=cmd_dmm_read
+    )
+
+    dmm_log = sub.add_parser(
+        "dmm-log", help="poll the multimeter and print or save the readings"
+    )
+    dmm_log.add_argument(
+        "--seconds", type=float, default=10.0, help="how long to keep polling"
+    )
+    dmm_log.add_argument(
+        "--interval", type=float, default=1.0, help="seconds between readings"
+    )
+    dmm_log.add_argument("--csv", type=Path, help="write the readings to this CSV")
+    dmm_log.set_defaults(func=cmd_dmm_log)
 
     scope_awg = sub.add_parser("scope-awg", help="read or set the built-in AWG")
     scope_awg.add_argument("--channel", type=int, default=1, choices=(1, 2))
@@ -771,6 +863,8 @@ def _resolve_names(args: argparse.Namespace, bench: BenchConfig) -> None:
         args.scope = args.scope or bench.default_for("scope")
     if args.command.startswith("lcr-"):
         args.lcr = args.lcr or bench.default_for("lcr")
+    if args.command.startswith("dmm-"):
+        args.dmm = args.dmm or bench.default_for("dmm")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -779,7 +873,7 @@ def main(argv: list[str] | None = None) -> int:
         bench = load_bench_config(args.config)
         _resolve_names(args, bench)
         return int(args.func(args))
-    except (ScpiError, ValueError, KeyError) as exc:
+    except (LinkError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 

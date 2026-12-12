@@ -148,10 +148,21 @@ with Dp800("192.168.1.90", "DP832") as psu, Dl3000("192.168.1.98", "DL3031A") as
 import time
 from collections.abc import Callable
 
+from drivers.appa100 import Appa100
 from drivers.dp800 import Dp800
 from transport import Measurement
 
 Point = tuple[float, float, Measurement]   # (уставка, показание эталона, показание DP832)
+
+
+def read_reference(dmm: Appa100) -> float:
+    """Отсчёт эталона по оптическому кабелю, в вольтах."""
+    reading = dmm.read()
+    if reading.mode.is_ac:
+        raise ValueError(f"мультиметр в режиме {reading.mode.name}: переключите на DC")
+    if reading.overload:
+        raise ValueError("мультиметр на перегрузке: выберите предел панелью")
+    return reading.value_si
 
 
 def take_branch(psu: Dp800, channel: int, points: list[float],
@@ -179,9 +190,12 @@ def linear_fit(points: list[Point]) -> tuple[float, float, float]:
 
 
 up = [1.0, 2.0, 3.0, 4.0, 5.0]
-with Dp800("192.168.1.90", "DP832") as psu:
-    forward = take_branch(psu, 1, up, read_reference=dmm.read_voltage, settle=1.0)
-    backward = take_branch(psu, 1, up[::-1], read_reference=dmm.read_voltage, settle=1.0)
+with (
+    Dp800("192.168.1.90", "DP832") as psu,
+    Appa100("COM8", "APPA 109N") as dmm,
+):
+    forward = take_branch(psu, 1, up, read_reference=lambda: read_reference(dmm), settle=1.0)
+    backward = take_branch(psu, 1, up[::-1], read_reference=lambda: read_reference(dmm), settle=1.0)
 
 slope, offset, residual = linear_fit(forward)
 back = {volts: reference for volts, reference, _ in backward}
@@ -189,9 +203,11 @@ hysteresis = max(abs(reference - back[volts]) for volts, reference, _ in forward
 print(f"y = {slope:.6f}*x + {offset:.6f}; остаток {residual:.6f}; гистерезис {hysteresis:.6f}")
 ```
 
-`dmm` — объект эталонного мультиметра с методом `read_voltage()`; для 4–20 мА вместо него
-`read_current()`. Показание DP832 в третьем элементе точки нужно для перекрёстной проверки:
-если оно расходится с эталоном сильнее паспортной точности, виновата проводка или прогрев.
+`read_reference` читает эталон и сразу отказывается работать в AC и на перегрузке: молчаливая подмена
+DC на AC уже давала вывод «ток идёт мимо шунта». Каждый отсчёт занимает около полусекунды (столько
+прибор отвечает), это входит в `settle`. Показание DP832 в третьем элементе точки нужно для
+перекрёстной проверки: если оно расходится с эталоном сильнее паспортной точности, виновата проводка
+или прогрев.
 
 Что писать в отчёт: диапазон возбуждения, число точек, наклон и смещение, максимальный остаток,
 гистерезис, температуру, время прогрева, погрешность эталона. Без этого «калибровка» — это
@@ -240,3 +256,28 @@ with Dp800("192.168.1.90", "DP832") as psu, psu.outputs_disabled(), open("log.cs
 
 При часовом прогоне держите таймаут VISA-сессии не меньше 3 с и логируйте `psu.errors()` раз в
 минуту: очередь ошибок читается с удалением, поэтому она же служит счётчиком сбоев.
+
+## 9. Ряд отсчётов эталонным мультиметром
+
+```python
+import csv
+import time
+
+from drivers.appa100 import Appa100
+
+with Appa100("COM8", "APPA 109N") as dmm, open("dmm.csv", "w", newline="", encoding="utf-8") as handle:
+    writer = csv.writer(handle)
+    writer.writerow(["t", "mode", "range", "value", "unit", "value_si", "overload"])
+    start = time.time()
+    while time.time() - start < 60:
+        reading = dmm.read()
+        writer.writerow([f"{time.time() - start:.2f}", reading.mode.name, reading.range_name,
+                         reading.value, reading.unit, reading.value_si, reading.overload])
+        handle.flush()
+        time.sleep(0.5)
+```
+
+Прибор отвечает около 0,4 с, поэтому интервал меньше половины секунды смысла не имеет: получится
+очередь опросов, а не более частые отсчёты. Два первых кадра после ступени напряжения могут быть
+переходными — автопредел переключается; для точных точек читайте два кадра и берите второй. Тот же
+ряд одной командой: `python scripts/lab_bench.py dmm-log --seconds 60 --interval 1 --csv dmm.csv`.

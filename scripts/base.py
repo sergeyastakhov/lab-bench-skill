@@ -1,4 +1,4 @@
-"""Common SCPI device behaviour: identity, status, state save/recall."""
+"""Common device behaviour: identity, status, state save/recall."""
 
 from __future__ import annotations
 
@@ -7,16 +7,38 @@ from typing import Self
 import pyvisa
 from transport import InstrumentError, PyVisaTransport, ScpiError, normalize_resource
 
-__all__ = ["ScpiDevice"]
+__all__ = ["Instrument", "ScpiDevice"]
 
 
-class ScpiDevice:
+class Instrument:
+    """Lifecycle shared by every bench driver.
+
+    A driver owns one link and frees it in ``close``; the context manager is how the
+    CLI and the recipes guarantee that a session never outlives the script. Drivers
+    do not have to speak SCPI: the multimeter answers binary frames, so it derives
+    from this class directly and keeps its own link.
+    """
+
+    def close(self) -> None:
+        raise NotImplementedError
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+
+class ScpiDevice(Instrument):
     """Identity, status registers and state save/recall shared by both devices."""
 
     #: Substring that must appear in ``*IDN?`` for the driver to accept the link.
     model_marker: str = ""
     #: Whether the instrument answers ``*OPT?``; a silent meter costs a timeout.
     supports_options_query: bool = True
+    #: Whether the link can report a firmware version at all. A meter without an
+    #: identity query cannot, and the inventory then has no version to record.
+    reports_firmware: bool = True
 
     def __init__(
         self,

@@ -118,8 +118,11 @@ class BenchDescriptionTests(unittest.TestCase):
 
         self.assertTrue(config.bench.name, "у стенда должно быть имя")
         self.assertTrue(config.bench.equipment, "состав стенда пуст")
-        roles = {item.role for item in config.bench.equipment}
-        self.assertIn("dmm", roles, "мультиметр - эталон, его роль должна быть описана")
+        self.assertEqual(
+            config.default_for("dmm"),
+            "appa109n",
+            "мультиметр - эталон, он должен быть прибором стенда",
+        )
         for item in config.bench.equipment:
             self.assertTrue(item.model, f"у {item.role} нет модели")
 
@@ -138,13 +141,15 @@ class BenchDescriptionTests(unittest.TestCase):
         self.assertIn("100 кОм", values)
         self.assertGreaterEqual(len(values), 6)
 
-    def test_every_configured_instrument_has_a_role_and_firmware(self) -> None:
+    def test_every_configured_instrument_describes_itself(self) -> None:
         config = load_bench_config()
 
         for name, entry in config.instruments.items():
             with self.subTest(instrument=name):
                 self.assertTrue(entry.role, f"{name}: не описано, чем он занят")
-                self.assertTrue(entry.firmware, f"{name}: нет версии прошивки")
+                driver = load_driver(entry.driver)
+                if getattr(driver, "reports_firmware", True):
+                    self.assertTrue(entry.firmware, f"{name}: нет версии прошивки")
 
     def test_every_configured_driver_is_installed(self) -> None:
         config = load_bench_config()

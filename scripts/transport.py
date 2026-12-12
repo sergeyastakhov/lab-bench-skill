@@ -21,6 +21,7 @@ _LOGGER = logging.getLogger(__name__)
 
 __all__ = [
     "InstrumentError",
+    "LinkError",
     "Measurement",
     "PyVisaTransport",
     "ScpiError",
@@ -29,7 +30,11 @@ __all__ = [
 ]
 
 
-class ScpiError(RuntimeError):
+class LinkError(RuntimeError):
+    """Base class for everything that can go wrong on a link to the bench."""
+
+
+class ScpiError(LinkError):
     """Base class for everything that can go wrong on the SCPI link."""
 
 

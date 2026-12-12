@@ -57,6 +57,17 @@
 | Допусковый контроль | `compare_state`, `set_compare`, `nominal`, `set_nominal`, `tolerance`, `set_tolerance`, `alarm`, `set_alarm`, `alarm_sound`, `set_alarm_sound`, `counter`, `set_counter` |
 | Автовыдача результата | `write(":FETC:AUTO ON")`, `query(":FETC:AUTO?")` — в методы не вынесена: мешает синхронной работе |
 
+## APPA 100 (мультиметр)
+
+| Возможность | Как вызвать |
+|---|---|
+| Один отсчёт с режимом и пределом | `read()` → `Reading`: `value`, `unit`, `value_si`, `mode.name`, `range_name`, `auto_range`, `overload`, `sub_value`, `sub_unit` |
+| Серия отсчётов | CLI `dmm-log --seconds --interval --csv` или цикл `read()` в сценарии |
+| Что измеряется и на каком пределе | приходит в кадре: `mode_code`, `mode.name`, `range_name` |
+| Переключить функцию, предел, DC/AC | нельзя: только панелью, команд в протоколе нет |
+| Чтение памяти и регистратора | не разобрано; WinDMM это умеет, набор команд в драйвере не реализован |
+| Проверка связи без прибора | петля 2–3 в разъёме переходника: `write` + `read_exactly` через `SerialLink` |
+
 ## Почему так
 
 Сложные подсистемы (LIST, Battery, Transient, анализатор DP800) имеют десятки взаимозависимых

@@ -3,13 +3,14 @@
 [![ci](https://github.com/sergeyastakhov/lab-bench-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/sergeyastakhov/lab-bench-skill/actions/workflows/ci.yml)
 
 Навык для агента: управление лабораторным стендом по SCPI — источники питания Rigol DP800/DP800A,
-электронные нагрузки DL3000, осциллографы MSO5000 и LCR-метры UNI-T UT622. Внутри — драйверы по
+электронные нагрузки DL3000, осциллографы MSO5000 и LCR-метры UNI-T UT622, плюс чтение эталонного
+мультиметра APPA 107N/109N по оптическому кабелю (протокол WinDMM 100). Внутри — драйверы по
 семействам, справочники команд, инвентарь приборов и рецепты прогонов: вольт-амперная
 характеристика, поведение на ограничении тока, ступенчатая нагрузка, калибровка и поверка сенсора,
 осциллограмма, длительный лог, измерение L/C/R/Z с D/Q/ESR и отбраковка по допуску.
 
 Навык не привязан к платформе или экосистеме: ему нужны Python, PyVISA и связь с приборами —
-сеть или последовательный порт.
+сеть, USB или последовательный порт.
 
 ## Приборы
 
@@ -25,7 +26,7 @@
 | ![UNI-T UT622C](docs/instruments/thumbs/ut622.png) | **UNI-T UT622**, на авторском стенде UT622C: 100 Гц — 100 кГц, 0.1/0.3/1.0 В | L, C, R, Z с D/Q/X/Θ/ESR, развёртка по частоте, отбраковка по допуску |
 | ![Micsig CP2100B](docs/instruments/thumbs/cp2100.png) | **Micsig CP2100**, на авторском стенде CP2100B: клещи DC–2,5 МГц, 10 А / 100 А, DC ±(3 % + 50 мА) | Ток в проводе без разрыва цепи. Не SCPI: BNC в канал осциллографа, питание USB, выход на режим ~30 с |
 | ![Micsig DP10007](docs/instruments/thumbs/dp10007.png) | **Micsig DP**, на авторском стенде DP10007: 10X/100X, ±70 В / ±700 В, 100 МГц, усиление ±2 % | Дифференциальное напряжение плавающих цепей, RS485, шунты. Не SCPI: BNC, питание USB |
-| ![APPA 109N](docs/instruments/thumbs/appa.png) | **APPA 107 / 109**, на авторском стенде 109N: 20 000 отсчётов, DC V ±0,06 % | Эталон напряжения и тока. Не SCPI: отсчёт снимает человек, новый предел встаёт в AC |
+| ![APPA 109N](docs/instruments/thumbs/appa.png) | **APPA 107 / 109**, на авторском стенде 109N: 20 000 отсчётов, DC V ±0,06 % | Эталон напряжения и тока. Не SCPI: 19-байтный кадр WinDMM 100 по оптическому кабелю; новый предел встаёт в AC |
 | ![RJ711 LS](docs/instruments/thumbs/rj711.png) | **RJ711 LS**, 0,25 Вт, ±0,01 %, ±5 ppm/°C | Эталон сопротивления: 100, 120, 150 Ом, 1, 10, 100 кОм; проверка LCR и сверка шунтов |
 
 Пределы моделей, адреса приборов и ловушки — в `SKILL.md`; что проверено на живых приборах —
@@ -43,9 +44,11 @@ USB, команд у них нет. Правила и пределы — в ра
 воспроизводимость, потом питание и подключение, и только затем версия про сломанный прибор.
 
 Эталоном постоянного напряжения и тока на авторском стенде служит ручной мультиметр **APPA 109N**: 20 000
-отсчётов, DC ±0,06 %. Кабеля связи к нему нет, поэтому он не управляется командами — отсчёты снимает
-человек; когда его погрешности хватает, а когда нужен обход через падение на шунте — в разделе
-«Ручной мультиметр» файла `SKILL.md`, руководство — `docs/appa/`.
+отсчётов, DC ±0,06 %. К нему нашёлся оптический кабель RS-232 из комплекта WinDMM 100, поэтому отсчёты
+читаются автоматически: `dmm-read` отдаёт значение, режим и предел, `dmm-log` пишет серию в CSV.
+Управления по-прежнему нет — функцию, предел и DC/AC выбирают панелью; когда его погрешности хватает,
+а когда нужен обход через падение на шунте — в разделе «Мультиметр APPA 109N» файла `SKILL.md`,
+протокол и ловушки кабеля — `references/appa-facts.md`, руководство — `docs/appa/`.
 
 ## Установка по ссылке
 
@@ -118,12 +121,11 @@ https://github.com/sergeyastakhov/lab-bench-skill». Агент выполняе
   "bench": {
     "name": "Стенд разработки",
     "equipment": [
-      {"role": "dmm", "model": "APPA 109N", "notes": "эталон, интерфейса нет"},
       {"role": "scope-probe-current", "model": "Micsig CP2100B", "channel": 2}
     ],
     "notes": ["источник и нагрузка в одной подсети"]
   },
-  "defaults": {"psu": "dp832", "load": "dl3031a", "scope": "mso5074", "lcr": "ut622c"},
+  "defaults": {"psu": "dp832", "load": "dl3031a", "scope": "mso5074", "lcr": "ut622c", "dmm": "appa109n"},
   "instruments": {
     "dp832": {
       "driver": "dp800",
@@ -141,14 +143,21 @@ https://github.com/sergeyastakhov/lab-bench-skill». Агент выполняе
       "resource": "ASRL7::INSTR",
       "timeout": 5.0,
       "description": "UNI-T UT622C LCR meter"
+    },
+    "appa109n": {
+      "driver": "appa100",
+      "model": "APPA 109N",
+      "resource": "COM8",
+      "timeout": 1.5,
+      "description": "APPA 109N over the optical RS-232 cable"
     }
   }
 }
 ```
 
-`bench` — про этот стенд: имя, приборы без драйвера (мультиметр, пробники, переходники) и заметки.
-`instruments` — приборы с драйвером; `role`, `firmware` и `serial` описывают экземпляр и на работу
-драйвера не влияют. Всё, кроме `instruments`, необязательно.
+`bench` — про этот стенд: имя, приборы без драйвера (пробники, переходники, эталоны) и заметки.
+`instruments` — приборы с драйвером, включая мультиметр; `role`, `firmware` и `serial` описывают
+экземпляр и на работу драйвера не влияют. Всё, кроме `instruments`, необязательно.
 
 Перед первым запуском на своём стенде замените `resource` и `model` на свои, а `bench` — на свой
 набор. Поля и порядок добавления нового прибора — `config/README.md`.
@@ -180,6 +189,8 @@ python lab_bench.py id
 python lab_bench.py psu-set --channel 1 --volts 5 --amps 0.2
 python lab_bench.py sweep --channel 1 --start 0 --stop 5 --step 1
 python lab_bench.py lcr-read --primary C --secondary D --freq 1k --level 1 --speed FAST
+python lab_bench.py dmm-read
+python lab_bench.py dmm-log --seconds 30 --interval 1 --csv dmm.csv
 ```
 
 LCR-метр отдельно:
@@ -196,10 +207,21 @@ with Ut622("ASRL7::INSTR", "UT622C") as meter:
     print(meter.trigger())        # третье поле: N / 0 / 1
 ```
 
+Мультиметр:
+
+```python
+from drivers.appa100 import Appa100
+
+with Appa100("COM8", "APPA 109N") as dmm:
+    reading = dmm.read()
+    print(reading.mode.name, reading.value, reading.unit, reading.range_name)
+```
+
 Полный набор команд, режимов и ловушек — в `SKILL.md`; рецепты прогонов — в
 `references/workflows.md`; команды LCR-метра — в `references/ut622-commands.md`, проверенные на
-живом приборе наблюдения — в `references/ut622-facts.md` и `references/bench-facts.md`; что
-проверено, а что нет — в разделе «Что проверено, а что нет» самого `SKILL.md`.
+живом приборе наблюдения — в `references/ut622-facts.md`, `references/bench-facts.md` и
+`references/appa-facts.md`; что проверено, а что нет — в разделе «Что проверено, а что нет» самого
+`SKILL.md`.
 
 ## Что внутри
 
@@ -207,13 +229,15 @@ with Ut622("ASRL7::INSTR", "UT622C") as meter:
 |---|---|
 | `SKILL.md` | Сам навык: правила, инвентарь, быстрый старт, ловушки, карта справочников |
 | `scripts/transport.py` | PyVISA-транспорт, ошибки, нормализация ресурса, переподключение |
-| `scripts/base.py` | `ScpiDevice`: идентификация, статусы, `*SAV`/`*RCL` |
+| `scripts/serial_link.py` | Байтовый канал через `pyserial`: чтение ровно N байт, обход отказа CH340 |
+| `scripts/base.py` | `Instrument` (цикл жизни) и `ScpiDevice`: идентификация, статусы, `*SAV`/`*RCL` |
 | `scripts/drivers/dp800.py` | Семейство DP800/DP800A |
 | `scripts/drivers/dl3000.py` | Семейство DL3000 |
 | `scripts/drivers/mso5000.py` | Семейство MSO5000 |
 | `scripts/drivers/ut622.py` | Семейство UT622 (LCR-метры) |
+| `scripts/drivers/appa100.py` | Семейство APPA 100 (мультиметры 107N/109N) |
 | `scripts/bench.py` | Развёртка с гарантированным выключением выходов, `power_cycle` |
-| `scripts/lab_bench.py` | CLI: `list`, `id`, `state`, `psu-set`, `load-set`, `sweep`, осциллограф, `lcr-*` |
+| `scripts/lab_bench.py` | CLI: `list`, `id`, `state`, `psu-set`, `load-set`, `sweep`, осциллограф, `lcr-*`, `dmm-*` |
 | `scripts/psu_idle_probe.py` | Через сколько секунд простоя пропадает сетевой интерфейс источника |
 | `references/*.md` | Команды и факты по семействам, рецепты, сценарии, покрытие |
 | `config/instruments.json` | Инвентарь приборов стенда |
@@ -222,7 +246,8 @@ with Ut622("ASRL7::INSTR", "UT622C") as meter:
 
 ## Проверки
 
-Тесты офлайновые: поднимается фейковый SCPI-сервер, железо и сеть не нужны.
+Тесты офлайновые: поднимается фейковый SCPI-сервер, а кадры мультиметра разбираются из записанных
+с живого прибора ответов; железо, сеть и порты не нужны.
 
 ```powershell
 cd .agents/skills/lab-bench
