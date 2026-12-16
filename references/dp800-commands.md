@@ -2,7 +2,7 @@
 
 Источник: `dp800-programming.txt` = DP800 Programming Guide (PGH03108-1110, ПО 00.01.14), глава 2 «Command System» + IEEE 488.2.
 Колонка «Стр.» — номер маркера `===== PAGE n/218 =====` (он же номер страницы в PDF-вьюере). Печатная страница главы 2 = n − 24 (n=33 → 2-9).
-Прибор: `RIGOL TECHNOLOGIES,DP832,DP8C204905416,00.01.14`, опции `DP8-ACCURACY,DP8-ANALYZER,DP8-MONITOR,DP8-LAN,DP8-RS232,DP8-TRIGGER` (то есть DP832 с high-resolution → ведёт себя как DP832A: шаг 1 мВ / 1 мА).
+Прибор: `RIGOL TECHNOLOGIES,DP832,DP8C204905416,00.01.22` (обновлён с 00.01.14), опции `DP8-ACCURACY,DP8-ANALYZER,DP8-MONITOR,DP8-LAN,DP8-RS232,DP8-TRIGGER` (то есть DP832 с high-resolution → ведёт себя как DP832A: шаг 1 мВ / 1 мА). Справочник составлен по Programming Guide для ПО 00.01.14: команды, появившиеся в более поздних прошивках, здесь не разобраны (в Release Notes упомянуты клавиатурный самотест и UltraLab).
 
 ## Как читать
 

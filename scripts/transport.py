@@ -114,10 +114,11 @@ class PyVisaTransport:
     # The Rigol LAN stack occasionally accepts the TCP connection and then never
     # answers the VISA handshake; a second attempt a moment later succeeds.
     #
-    # This does not cover the DP832 dropping off the network entirely: there the port
-    # stops answering and the instrument stays away until someone opens its LAN
-    # settings and presses Apply. Retrying longer only wastes time, so the caller gets
-    # the error quickly; see references/bench-facts.md.
+    # The old DP832 firmware 00.01.14 could drop off the network entirely: the port
+    # stopped answering until someone pressed Apply in the LAN settings. Rigol replaced
+    # the LAN library in 00.01.16, and the bench unit runs 00.01.22, so a failure now
+    # points to a recurrence or a network problem. Retrying longer only wastes time,
+    # so the caller gets the error quickly; see references/bench-facts.md.
     OPEN_ATTEMPTS = 3
     OPEN_PAUSE_S = 0.8
 

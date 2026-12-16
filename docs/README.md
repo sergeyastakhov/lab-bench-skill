@@ -1,7 +1,7 @@
 # Документация семейств
 
-Оригинальные руководства лежат рядом, в подкаталогах по семействам. Здесь — только сводка моделей
-и ссылки; команды и ограничения — в PDF.
+Оригинальные руководства и документы о прошивках лежат рядом, в подкаталогах по семействам. Здесь —
+только сводка моделей и ссылки; команды и ограничения — в PDF.
 
 ## Приборы стенда
 
@@ -12,7 +12,7 @@
 
 | Прибор | Семейство и модели | Проверено на | Руководства |
 |---|---|---|---|
-| ![Rigol DP800](instruments/dp800.png) | Rigol DP800 / DP800A: DP831, DP831A, DP832, DP832A, DP821, DP821A, DP811, DP811A | DP832, 3 канала 30/30/5 В, 3 А, прошивка 00.01.14 | `dp800/DP800_UserGuide.pdf`, `dp800/DP800A_UserGuide.pdf`, `dp800/DP800_Programming_Guide.pdf` |
+| ![Rigol DP800](instruments/dp800.png) | Rigol DP800 / DP800A: DP831, DP831A, DP832, DP832A, DP821, DP821A, DP811, DP811A | DP832, 3 канала 30/30/5 В, 3 А, прошивка 00.01.22 (обновлён с 00.01.14) | `dp800/DP800_UserGuide.pdf`, `dp800/DP800A_UserGuide.pdf`, `dp800/DP800_Programming_Guide.pdf` |
 | ![Rigol DL3000](instruments/dl3000.png) | Rigol DL3000: DL3021, DL3021A, DL3031, DL3031A | DL3031A, 150 В / 60 А / 350 Вт, прошивка 00.01.05 | `dl3000/DL3000_User_Guide.pdf`, `dl3000/DL3000_Programming_Guide.pdf` |
 | ![Rigol MSO5000](instruments/mso5000.png) | Rigol MSO5000: MSO5072, MSO5074, MSO5102, MSO5104, MSO5204, MSO5354 | MSO5074, 4 канала, 70 МГц, 8 GSa/s, прошивка 00.01.03 | `mso5000/MSO5000_UserGuide.pdf`, `mso5000/MSO5000_ProgrammingGuide.pdf` |
 | ![UNI-T UT622](instruments/ut622.png) | UNI-T UT622: UT622A, UT622C, UT622E | UT622C, 100 Гц — 100 кГц, прошивка Ver1.1.2026 | `ut622/UT622_User_Manual.pdf` |
@@ -89,6 +89,12 @@ USB-переходник, поэтому в системе это обычный
 - `dp800/DP800_UserGuide.pdf`
 - `dp800/DP800A_UserGuide.pdf`
 - `dp800/DP800_Programming_Guide.pdf`
+- `dp800/DP800_Release_Notes.txt` — Release Notes (27.05.2026): история версий до v00.01.22.00.01
+- `dp800/DP800_Version_Instruction.txt` — Version Instruction (31.01.2019): v00.01.13–v00.01.16.00.02,
+  в том числе замена LAN Interface Library для устранения нестабильности сети
+
+Прошивка стендового DP832 обновлена 2026-12-17 с 00.01.14 до 00.01.22. Изменения по документам
+производителя и что из этого затрагивает автоматизацию — `references/dp800-facts.md` §11.
 
 ## DL3000
 

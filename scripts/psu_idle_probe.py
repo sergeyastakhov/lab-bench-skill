@@ -15,6 +15,12 @@ After the first failure the script retries for ``--recovery-seconds``. If the PS
 comes back, the failing duration is reported together with the recovery time; if
 it does not, the run stops and the log says that manual action is required.
 
+The bench DP832 on firmware 00.01.14 periodically dropped off the network; this
+probe measured whether idle time triggered the drop. Rigol replaced the LAN
+library in 00.01.16 and the bench unit now runs 00.01.22, so this script is a
+regression probe: a failure now means the old problem returned or a different
+network fault. See references/bench-facts.md.
+
 Examples:
     python psu_idle_probe.py --durations 5,10,20,30,60,120,300,600,900,1800
     python psu_idle_probe.py --mode both --durations 30,60,120 --recovery-seconds 60

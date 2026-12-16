@@ -1,0 +1,59 @@
+[Supported Models] RIGOL DP800 Series DC power supplies
+[Revision time] 27 May 2026
+
+
+[Update Requirements]
+    - Firmware version: 00.01.16.00.01 and later
+
+
+[Current Release]
+v00.01.22.00.01 2026/05/27
+    - Refined the mapping between channel name parameters and channel range parameters for DP823, DP824, and DP825.
+    - Introduced support for the DP826 model.
+
+[Previous Releases]
+v00.01.21.00.00 2025/12/15
+    - Resolved the issue where the display theme color could not be changed.
+    - Resolved the issues where the trigger output could not recover after being triggered, the negative-polarity level trigger failed, the trigger failed when the output was turned off, and the trigger failed when the trigger condition was set to less than.
+    - Resolved the issue of false triggering on the rising edge and falling edge of the trigger input.
+    - Modified the default voltage/current values of each channel in the user-defined settings for DP823 and DP824.
+    - Resolved the issue where the update failed due to mismatch between the updated firmware and the analog board program.
+    - Added DP825 series support.
+
+v00.01.19.00.03 2023/08/28
+    - Added SCPI commands for keyboard self-test in engineering mode.
+    - Added UltraLab function.
+
+v00.01.19.00.00 2022/06/16
+    - Added new screen parameters for DP800.
+    - Removed the display of RGB brightness and contrast settings.
+
+v00.01.18.00.00 2021/10/18
+    - Modified the coefficients used for ADC readback before calibration on DP822.
+    - Modified the ADC reference voltage source configured on the analog board of DP822.
+    - Modified the OTP temperature value of DP822.
+
+v00.01.17.00.01 2021/08/20
+    - Modified the default OTP temperature value of DP813.
+    - Modified the formulas used for DAC and ADC on DP822.
+
+v00.01.17.00.00 2021/06/25
+    - Added a UI update method. After a USB flash drive containing the update file is inserted, a pop-up dialog box prompts for update. After confirmation, the instrument starts the update process normally. (The original Help-key update method is retained.)
+    - Added support for SCPI value readback when the output is turned off.
+    - Resolved the OCP issue of DP821(A) in CC mode, and applied the updated protection method to the following models: DP831(A), DP832(A), and DP811(A).
+    - Modified the time verification parameter setting of the recorder.
+    - Modified the cursor display behavior and fixed the cursor to the last digit of the currently selected value.
+    - Added pulse waveform output function in the trigger function unit.
+    - Resolved the issue where high voltage appeared on the power-up channel of DP832 due to feedback.
+    - Added models DP813, DP813A, DP822, and DP822A.
+    - Resolved the issue where the ON/OFF control under Store failed.
+    - Resolved the issue where the command ":STAT:QUES:ENAB <value>" was set incorrectly.
+    - Modified the flash read/write process during boot stage.
+
+v00.01.16.00.02 2018/10/11
+    - Removed fan detection.
+    - Modified the dual-backup processing of calibration data.
+    - Resolved the issue where the cursor appeared at the highest digit after setting voltage and current.
+
+v00.01.16.00.01 2017/12/18
+    - Modified the analog board firmware.

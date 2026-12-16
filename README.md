@@ -134,7 +134,7 @@ https://github.com/sergeyastakhov/lab-bench-skill». Агент выполняе
       "resource": "TCPIP0::192.168.1.90::5555::SOCKET",
       "timeout": 3.0,
       "role": "питание испытуемого устройства",
-      "firmware": "00.01.14",
+      "firmware": "00.01.22",
       "serial": "DP8C204905416",
       "description": "Rigol DP832"
     },
@@ -244,7 +244,7 @@ with Appa100("COM8", "APPA 109N") as dmm:
 | `scripts/drivers/appa100.py` | Семейство APPA 100 (мультиметры 107N/109N) |
 | `scripts/bench.py` | Развёртка с гарантированным выключением выходов, `power_cycle` |
 | `scripts/lab_bench.py` | CLI: `list`, `id`, `state`, `psu-set`, `load-set`, `sweep`, осциллограф, `lcr-*`, `dmm-*` |
-| `scripts/psu_idle_probe.py` | Через сколько секунд простоя пропадает сетевой интерфейс источника |
+| `scripts/psu_idle_probe.py` | Проверка устойчивости сетевого интерфейса источника после простоя (регресс для DP832) |
 | `references/*.md` | Команды и факты по семействам, рецепты, сценарии, покрытие |
 | `config/instruments.json` | Инвентарь приборов стенда |
 | `docs/` | Оригинальные руководства производителей (PDF), сводка моделей, фотографии приборов, руководства пробников и мультиметра |
@@ -281,6 +281,9 @@ python -m unittest discover -s scripts -p "test_*.py" -v
 В `docs/` лежат оригинальные руководства производителей: Rigol — `DP800_UserGuide.pdf`,
 `DP800A_UserGuide.pdf`, `DP800_Programming_Guide.pdf`, `DL3000_User_Guide.pdf`,
 `DL3000_Programming_Guide.pdf`, `MSO5000_UserGuide.pdf`, `MSO5000_ProgrammingGuide.pdf`;
+для DP800 там же лежат текстовые `dp800/DP800_Release_Notes.txt` и
+`dp800/DP800_Version_Instruction.txt` — история прошивок, включая замену LAN-библиотеки в
+v00.01.16 (она объясняет прежние обрывы сети стендового DP832);
 UNI-T — `ut622/UT622_User_Manual.pdf` (скан без текстового слоя, протокол в главе 4); Micsig —
 `micsig/CP2100_User_Manual.pdf` (токовые клещи) и `micsig/DP_Series_User_Manual.pdf`
 (дифференциальные пробники DP10007/DP10013/DP20003); APPA — `appa/APPA_107N_109N_User_Manual.pdf`
