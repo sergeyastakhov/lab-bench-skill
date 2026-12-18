@@ -233,10 +233,6 @@ class Mso5000(ScpiDevice):
         ch = self._channel(channel)
         if display is not None:
             self.write(f":CHANnel{ch}:DISPlay {'ON' if display else 'OFF'}")
-        if scale is not None:
-            if not 0.0005 <= scale <= 10.0:
-                raise ValueError(f"CH{ch} scale {scale} outside 0.5 mV/div..10 V/div")
-            self.write(f":CHANnel{ch}:SCALe {scale:.6g}")
         if offset is not None:
             if abs(offset) > 100.0:
                 raise ValueError(f"CH{ch} offset {offset} outside ±100 V")
@@ -250,6 +246,19 @@ class Mso5000(ScpiDevice):
             if not 0.001 <= probe <= 1000.0:
                 raise ValueError(f"CH{ch} probe {probe} outside 0.001..1000")
             self.write(f":CHANnel{ch}:PROBe {probe:.6g}")
+        if scale is not None:
+            # On MSO5000, SCALe is the displayed voltage per division after
+            # the probe attenuation has been applied. A 100X probe therefore
+            # allows up to 10 V/div * 100 = 1000 V/div, not 10 V/div.
+            effective_probe = (
+                probe if probe is not None else self.channel(channel).probe
+            )
+            max_scale = 10.0 * effective_probe
+            if not 0.0005 <= scale <= max_scale:
+                raise ValueError(
+                    f"CH{ch} scale {scale} outside 0.5 mV/div..{max_scale:g} V/div"
+                )
+            self.write(f":CHANnel{ch}:SCALe {scale:.6g}")
         return self.channel(ch)
 
     # -- timebase ----------------------------------------------------------

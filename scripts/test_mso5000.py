@@ -101,6 +101,19 @@ class MsoTests(unittest.TestCase):
         self.assertEqual(scope.measure("VPP", 1), 1.2)
         self.assertIsNone(scope.measure("FREQuency", 1))
 
+    def test_channel_scale_allows_probe_attenuation(self) -> None:
+        scope = Mso5000(
+            "TCPIP0::127.0.0.1::1::SOCKET",
+            "MSO5074",
+            verify_model=False,
+        )
+        fake = FakeTransport()
+        scope.transport = fake  # type: ignore[assignment]
+        scope.set_channel(1, scale=100.0, probe=100.0)
+        probe_index = fake.writes.index(":CHANnel1:PROBe 100")
+        scale_index = fake.writes.index(":CHANnel1:SCALe 100")
+        self.assertLess(probe_index, scale_index)
+
     def test_options_and_awg(self) -> None:
         scope = Mso5000(
             "TCPIP0::127.0.0.1::1::SOCKET",
