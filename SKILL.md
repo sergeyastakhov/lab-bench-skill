@@ -434,7 +434,9 @@ python scripts/lab_bench.py dmm-log --seconds 60 --interval 1 --csv dmm.csv
   1 мс/деление. Обычный щуп с заземлённым крокодилом на A/B не подключать.
 - **Снять осциллограмму/скриншот MSO5074** — `scope-stop`, `scope.waveform(1)` (CSV),
   `scope.screenshot("scope.bmp")`, затем `scope-run`; без сигнала частота приходит как
-  `9.9E+37`, драйвер возвращает `None`.
+  `9.9E+37`, драйвер возвращает `None`. Для медленного включения питания или ступеньки
+  сначала прочитать порядок взвода и проверки `:TRIGger:STATus?` в
+  `references/mso5000-facts.md` § «Одиночный захват медленного события».
 - **Проверить опции** — `scope-options` (configured/reported/status), `scope-awg --on/--off`,
   `scope-la --on/--off`; `*OPT?` может быть пуст, а `:SYSTem:OPTion:STATus?` — `0` при рабочих
   AWG/LA. Конфигурация `options` — источник правды, команды не блокируются.
