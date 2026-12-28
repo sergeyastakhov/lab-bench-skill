@@ -55,7 +55,7 @@
     "dp832": {
       "driver": "dp800",
       "model": "DP832",
-      "resource": "TCPIP0::192.168.1.90::5555::SOCKET",
+      "resource": "TCPIP0::192.168.88.10::5555::SOCKET",
       "timeout": 3.0,
       "firmware": "00.01.22",
       "serial": "DP8C204905416",
@@ -65,7 +65,7 @@
     "dl3031a": {
       "driver": "dl3000",
       "model": "DL3031A",
-      "resource": "TCPIP0::192.168.1.98::5555::SOCKET",
+      "resource": "TCPIP0::192.168.88.11::5555::SOCKET",
       "timeout": 3.0,
       "firmware": "00.01.05",
       "serial": "DL3A281200339",
@@ -75,7 +75,7 @@
     "mso5074": {
       "driver": "mso5000",
       "model": "MSO5074",
-      "resource": "TCPIP0::192.168.1.51::5555::SOCKET",
+      "resource": "TCPIP0::192.168.88.12::5555::SOCKET",
       "timeout": 10.0,
       "firmware": "00.01.03",
       "serial": "MS5A211901954",
